@@ -47,9 +47,17 @@ def test_clean_room():
                         known_valves=known, known_sensors=set(), receivers=["e1"])
     # One receiver: the room is heated by it without asking.
     assert room == {"name": "Front room", "valves": ["climate.a", "climate.b"], "sensor": None, "receiver": "e1",
-                    "sensor_on_valves": True}
+                    "sensor_on_valves": True, "windows": [], "window_detection": True}
     assert r.clean_room({"name": "X", "valves": ["climate.a"], "sensor_on_valves": False}, known_valves=known,
                         known_sensors=set(), receivers=["e1"])["sensor_on_valves"] is False
+    # Window sensors (#9): only binary sensors offered as windows, and the toggle.
+    windowed = r.clean_room({"name": "X", "valves": ["climate.a"], "windows": ["binary_sensor.w", "binary_sensor.w"],
+                             "window_detection": False}, known_valves=known, known_sensors=set(), receivers=["e1"],
+                            known_windows={"binary_sensor.w"})
+    assert (windowed["windows"], windowed["window_detection"]) == (["binary_sensor.w"], False)
+    with pytest.raises(r.RoomError, match="Not a window sensor"):
+        r.clean_room({"name": "X", "valves": ["climate.a"], "windows": ["binary_sensor.motion"]}, known_valves=known,
+                     known_sensors=set(), receivers=["e1"], known_windows={"binary_sensor.w"})
     for bad in ({"name": "", "valves": ["climate.a"]}, {"name": "X", "valves": []},
                 {"name": "X", "valves": ["climate.nope"]}, {"name": "X", "valves": ["climate.a"], "sensor": "sensor.nope"}):
         with pytest.raises(r.RoomError):

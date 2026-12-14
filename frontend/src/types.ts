@@ -185,12 +185,35 @@ export interface Room {
   has_schedule?: boolean;
   /** Warming the room up early for its valves' schedule (opt-in). */
   preheat?: PreheatInfo | null;
+  /** Window sensors (binary sensors) for open windows (#9). */
+  windows?: string[];
+  /** Turn the valves down when a window's open (default on). */
+  window_detection?: boolean;
+  /** A window open now, or null. */
+  window?: RoomWindow | null;
+  /** How the room finds open windows: its sensors, the valves' own detection, a sharp drop, or off. */
+  window_method?: "sensors" | "valves" | "drop" | "off" | null;
+  /** While a window's open the valves sit at frost protection: the target they go back to. */
+  window_target?: number | null;
+}
+
+export interface RoomWindow {
+  /** sensor: a window sensor; drop: the room cooled sharply; valve: a valve closed itself. */
+  source: "sensor" | "drop" | "valve";
+  since: string | null;
+  /** A drop's hold ends by then (ISO, local). */
+  until: string | null;
+  sensors: string[]; // names of the open window sensors
+  valves: string[]; // names of the valves that closed themselves
 }
 
 export interface Candidate {
   entity_id: string;
   name: string;
   area: string | null;
+  /** Window sensors only: their device class (window, door, opening, garage_door) and state now. */
+  device_class?: string;
+  state?: string;
 }
 
 export interface Receiver {

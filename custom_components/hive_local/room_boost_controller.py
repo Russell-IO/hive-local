@@ -99,6 +99,9 @@ class RoomBoosts:
         now = dt_util.utcnow().timestamp()
         running = self.boosts.get(room_id)
         targets = {e: self._target(e) for e in room["valves"]}
+        if running is None and self.rooms.windows is not None:
+            # A window open: the valves are at frost protection; afterwards they go back to their own.
+            targets = self.rooms.windows.targets_for(room_id, room["valves"])
         preheat = self.hass.data.get(f"{DOMAIN}_room_preheat")  # room_preheat_controller.DATA_ROOM_PREHEAT
         if running is None and preheat is not None and (now_target := preheat.hand_over(room_id)) is not None:
             # Boosting mid pre-heat: afterwards the valves go back to the schedule's temperature now.

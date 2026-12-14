@@ -8,7 +8,8 @@ entities, on ZHA or Zigbee2MQTT), an optional temperature sensor, and the receiv
      "sensor": "sensor.lounge_temp", "receiver": "<entry_id>", "sensor_on_valves": true}
 
 sensor_on_valves (default true; missing in rooms saved before it) pushes the sensor's
-reading into each valve (valve_sensor.py).
+reading into each valve (valve_sensor.py). windows (binary sensors) and window_detection
+(default true) are for open windows (window.py, issue #9).
 
 Each valve's live state comes in as:
 
@@ -45,7 +46,12 @@ def new_room_id(existing: set[str]) -> str:
 
 
 def clean_room(
-    raw: dict[str, Any], *, known_valves: set[str], known_sensors: set[str], receivers: list[str]
+    raw: dict[str, Any],
+    *,
+    known_valves: set[str],
+    known_sensors: set[str],
+    receivers: list[str],
+    known_windows: set[str] | None = None,
 ) -> dict[str, Any]:
     """Validate a room from the panel: a name, valves, optional sensor, and its receiver.
 
@@ -72,12 +78,18 @@ def clean_room(
     if receiver not in receivers:
         raise RoomError("That receiver isn't set up in Hive Local")
     sensor_on_valves = raw.get("sensor_on_valves")
+    windows = list(dict.fromkeys(raw.get("windows") or []))
+    if unknown := [w for w in windows if w not in (known_windows or set())]:
+        raise RoomError(f"Not a window sensor: {', '.join(unknown)}")
+    window_detection = raw.get("window_detection")
     return {
         "name": name,
         "valves": valves,
         "sensor": sensor,
         "receiver": receiver,
         "sensor_on_valves": True if sensor_on_valves is None else bool(sensor_on_valves),
+        "windows": windows,
+        "window_detection": True if window_detection is None else bool(window_detection),
     }
 
 

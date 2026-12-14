@@ -19,6 +19,7 @@ from .room_boost_controller import DATA_ROOM_BOOSTS
 from .room_manager import DATA_ROOMS
 from .room_preheat_controller import DATA_ROOM_PREHEAT
 from .schedule_library_store import DATA_SCHEDULE_LIBRARY
+from .window_controller import DATA_WINDOWS
 from .settings import DATA_SETTINGS
 from .tidy import DATA_TIDY
 from .valve_clock_controller import DATA_VALVE_CLOCKS
@@ -66,6 +67,7 @@ async def async_get_config_entry_diagnostics(
         "valve_clocks": vc.diagnostics() if (vc := hass.data.get(DATA_VALVE_CLOCKS)) else None,
         "room_boosts": rbs.diagnostics() if (rbs := hass.data.get(DATA_ROOM_BOOSTS)) else None,
         "room_preheat": rph.diagnostics() if (rph := hass.data.get(DATA_ROOM_PREHEAT)) else None,
+        "windows": win.diagnostics() if (win := hass.data.get(DATA_WINDOWS)) else None,
         "house_settings": _settings(hass),
         "tidy": dict(tidy.changed) if (tidy := hass.data.get(DATA_TIDY)) else None,
         # How many schedule versions are kept, and the profiles' names (issue #7).

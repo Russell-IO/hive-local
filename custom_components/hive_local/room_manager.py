@@ -23,6 +23,7 @@ from homeassistant.helpers.storage import Store
 
 from . import valve_sensor
 from .const import DOMAIN
+from .window import WINDOW_CLASSES
 from .rooms import RoomError, clean_room, is_hive_valve, new_room_id, suggest_rooms, summarise
 
 STORAGE_VERSION = 1
@@ -48,6 +49,8 @@ class RoomManager:
         self.rooms: list[dict[str, Any]] = []
         # valve_sensor_controller.ValveSensors, set in async_setup: each valve's use of the room sensor.
         self.valve_sensors: Any = None
+        # window_controller.Windows, set in async_setup: open windows (#9).
+        self.windows: Any = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -102,8 +105,8 @@ class RoomManager:
 
     @callback
     def candidates(self) -> dict[str, list[dict[str, Any]]]:
-        """Hive radiator valves' climate entities, temperature sensors, and receivers."""
-        valves, sensors = [], []
+        """Hive radiator valves' climate entities, temperature sensors, window sensors and receivers."""
+        valves, sensors, windows = [], [], []
         for state in self.hass.states.async_all("climate"):
             if not self._is_hive_valve(state.entity_id):
                 continue
@@ -111,8 +114,18 @@ class RoomManager:
         for state in self.hass.states.async_all("sensor"):
             if state.attributes.get("device_class") == "temperature":
                 sensors.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id)})
+        for state in self.hass.states.async_all("binary_sensor"):
+            if (device_class := state.attributes.get("device_class")) in WINDOW_CLASSES:
+                # The class picks the panel's icon; the state shows whether it's open now.
+                windows.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id),
+                                "device_class": device_class, "state": state.state})
         key = lambda c: ((c["area"] or "~").lower(), c["name"].lower())  # noqa: E731
-        return {"valves": sorted(valves, key=key), "sensors": sorted(sensors, key=key), "receivers": self.receivers()}
+        return {
+            "valves": sorted(valves, key=key),
+            "sensors": sorted(sensors, key=key),
+            "windows": sorted(windows, key=key),
+            "receivers": self.receivers(),
+        }
 
     def _device_id(self, entity_id: str) -> str | None:
         entry = er.async_get(self.hass).async_get(entity_id)
@@ -210,6 +223,12 @@ class RoomManager:
                     # schedule" has something known to go back to (a new valve's is the factory's).
                     "has_schedule": room.get("mode") == ROOM_SCHEDULE
                     or bool(library and library.get(f"room/{room['id']}")["versions"]),
+                    "windows": room.get("windows") or [],
+                    "window_detection": room.get("window_detection", True),
+                    "window": self.windows.as_dict(room["id"]) if self.windows else None,
+                    "window_method": self.windows.method(room["id"]) if self.windows else None,
+                    # While a window's open the valves sit at frost protection: what they go back to.
+                    "window_target": self.windows.saved_target(room["id"]) if self.windows else None,
                 }
                 | summarise(valves, sensor.state if sensor else None)
             )
@@ -233,6 +252,8 @@ class RoomManager:
             if room.get("sensor"):
                 entities.add(room["sensor"])
             entities.update(b for v in room["valves"] if (b := self._battery_entity(v)))
+        if self.windows:
+            entities |= self.windows.tracked_entities()
         return entities
 
     # --- changes -------------------------------------------------------------------
@@ -242,11 +263,22 @@ class RoomManager:
         if raw.get("sensor_on_valves") is None and room_id is not None:
             # Not given (an older panel): keep the room's setting.
             raw = raw | {"sensor_on_valves": self._room(room_id).get("sensor_on_valves", True)}
+        known_windows = {w["entity_id"] for w in found["windows"]}
+        if room_id is not None:
+            # Not given (an older panel): keep the room's window settings.
+            existing = self._room(room_id)
+            if raw.get("windows") is None:
+                raw = raw | {"windows": existing.get("windows") or []}
+            if raw.get("window_detection") is None:
+                raw = raw | {"window_detection": existing.get("window_detection", True)}
+            # A window sensor that's gone for now (unavailable, removed) mustn't stop a save.
+            known_windows |= set(existing.get("windows") or [])
         room = clean_room(
             raw,
             known_valves={v["entity_id"] for v in found["valves"]},
             known_sensors={s["entity_id"] for s in found["sensors"]},
             receivers=[r["entry_id"] for r in self.receivers()],
+            known_windows=known_windows,
         )
         if room_id is None:
             room = {"id": new_room_id({r["id"] for r in self.rooms})} | room
@@ -300,7 +332,9 @@ class RoomManager:
         if before == ROOM_SCHEDULE:
             failed |= set((await valve_schedule.async_set_room_schedule_mode(self.hass, self, room_id, False))["failed"])
         if mode == ROOM_OFF:
-            room["off_targets"] = {v: self._target(v) for v in room["valves"]}
+            # A window open: Off holds frost protection anyway; keep the targets from before it.
+            held = self.windows.release(room_id) if self.windows else None
+            room["off_targets"] = {v: (held or {}).get(v, self._target(v)) for v in room["valves"]}
             failed |= set(await self.async_set_target(room_id, self.frost(room_id)))
         elif before == ROOM_OFF:
             for entity_id, target in (room.pop("off_targets", None) or {}).items():
@@ -339,10 +373,19 @@ class RoomManager:
 
     async def async_delete_room(self, room_id: str) -> None:
         self.rooms.remove(self._room(room_id))
+        if self.windows:
+            self.windows.room_deleted(room_id)
         await self._async_save()
 
     async def async_set_target(self, room_id: str, temperature: float) -> list[str]:
-        """Set every valve in the room to temperature. Returns the valves that refused."""
+        """Set every valve in the room to temperature. Returns the valves that refused.
+
+        While a window's open the valves stay at frost protection, and this is what they go back to.
+        """
+        if self.windows and self.windows.holding(room_id) and self.mode(room_id) != ROOM_OFF:
+            self.windows.set_saved(room_id, temperature)
+            self._poke_demand()
+            return []
         failed = await self._async_set_valves(self._room(room_id)["valves"], temperature)
         self._poke_demand()
         return failed

@@ -20,11 +20,11 @@ hive_local/holiday/set {until?, temperature?, entry_id?}  away until `until`, or
 hive_local/holiday/cancel {entry_id?}               back to the previous modes now
 Rooms are house-wide, so these don't take an entry_id:
 hive_local/rooms/subscribe                         -> pushes {"receivers", "rooms"} on any room/valve/sensor/battery change
-hive_local/rooms/candidates                        -> {"valves", "sensors", "receivers"} for the room editor
+hive_local/rooms/candidates                        -> {"valves", "sensors", "windows", "receivers"} for the room editor
 hive_local/rooms/valves                            -> {"valves": every Hive valve with state, battery, area, room and identify} for the Devices tab
 hive_local/rooms/suggest                           -> {"rooms": a room per area with free Hive valves, "receivers"} for first-time setup
 hive_local/rooms/identify {entity_id}              -> presses the valve's Identify button (it flashes its light)
-hive_local/rooms/save {room_id?, name, valves, sensor?, receiver?, sensor_on_valves?}
+hive_local/rooms/save {room_id?, name, valves, sensor?, receiver?, sensor_on_valves?, windows?, window_detection?}
 hive_local/rooms/delete {room_id}
 hive_local/rooms/set_target {room_id, temperature} -> {"failed": [valves that refused]} (while boosting: the boost's temperature)
 hive_local/rooms/mode {room_id, mode: schedule|manual|off} -> {"failed": [...]} (as the room's climate entity)
@@ -649,13 +649,16 @@ async def ws_rooms_valves(hass, connection, msg: dict[str, Any], rooms: RoomMana
         vol.Optional("sensor"): vol.Any(str, None),
         vol.Optional("receiver"): vol.Any(str, None),
         vol.Optional("sensor_on_valves"): bool,
+        vol.Optional("windows"): [str],
+        vol.Optional("window_detection"): bool,
     }
 )
 @websocket_api.async_response
 @_rooms_handler
 async def ws_rooms_save(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
     room = await rooms.async_save_room(
-        {k: msg.get(k) for k in ("name", "valves", "sensor", "receiver", "sensor_on_valves")}, msg.get("room_id")
+        {k: msg.get(k) for k in ("name", "valves", "sensor", "receiver", "sensor_on_valves", "windows", "window_detection")},
+        msg.get("room_id"),
     )
     connection.send_result(msg["id"], {"room": room})
 

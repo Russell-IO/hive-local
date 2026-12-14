@@ -196,9 +196,14 @@ class Demand:
 
     @callback
     def _read_needs(self) -> list[d.Need]:
+        from .window_controller import DATA_WINDOWS  # noqa: PLC0415 - avoid an import cycle
+
         now = dt_util.utcnow()
         needs = []
+        windows = self.hass.data.get(DATA_WINDOWS)
         for room in self._rooms():
+            if windows is not None and windows.is_open(room["id"]):
+                continue  # a window's open (#9): heating it is heating the garden
             readings = []
             for entity_id in room.get("valves") or []:
                 state = self.hass.states.get(entity_id)

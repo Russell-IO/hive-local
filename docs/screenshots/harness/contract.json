@@ -424,12 +424,18 @@
       "name"
      ]
     }
+   },
+   "windows": {
+    "type": [
+     "array"
+    ]
    }
   },
   "required": [
    "receivers",
    "sensors",
-   "valves"
+   "valves",
+   "windows"
   ]
  },
  "hive_local/rooms/schedule/get": {
@@ -1508,6 +1514,31 @@
          "string"
         ]
        }
+      },
+      "window": {
+       "type": [
+        "null"
+       ]
+      },
+      "window_detection": {
+       "type": [
+        "boolean"
+       ]
+      },
+      "window_method": {
+       "type": [
+        "string"
+       ]
+      },
+      "window_target": {
+       "type": [
+        "null"
+       ]
+      },
+      "windows": {
+       "type": [
+        "array"
+       ]
       }
      },
      "required": [
@@ -1534,7 +1565,12 @@
       "temperature_source",
       "unavailable",
       "valve_states",
-      "valves"
+      "valves",
+      "window",
+      "window_detection",
+      "window_method",
+      "window_target",
+      "windows"
      ]
     }
    }

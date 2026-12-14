@@ -39,6 +39,12 @@ shot back-to-schedule 900,760 "tab=Overview&roomschedule=1"
 # Back to schedule on the heating page (Manual) and a boosted room's page.
 shot back-to-schedule-heating 900,660 "tab=Overview&mode=manual&open=1"
 shot back-to-schedule-room 900,860 "tab=Overview&roomschedule=1&roomboost=1&room=Lounge"
+# Open windows (#9): the room card and page with a window sensor open, a guess from a drop, and the editor.
+shot window-card 900,760 "tab=Overview&window=sensor"
+shot window-page 900,900 "tab=Overview&window=sensor&room=Lounge"
+shot window-drop 900,900 "tab=Overview&window=drop&room=Lounge"
+shot window-editor 900,1300 "tab=Overview&window=sensor&room=Lounge&click=Edit%20room"
+shot window-editor-drop 900,1300 "tab=Overview&window=drop&room=Lounge&click=Edit%20room"
 # Rooms call for heat (#4): the card, its sheet, the device page and the Settings rows.
 shot demand 900,760 "tab=Overview&demand=1"
 shot demand-sheet 900,760 "tab=Overview&demand=1&click=For%20rooms"
@@ -139,7 +145,8 @@ for pr in ("settings-rooms", "settings-fixed-price", "holiday", "holiday-sheet",
            "demand", "demand-sheet", "demand-page", "demand-settings",
            "room-boost", "room-boost-sheet", "phone-room-boost", "tidy", "tidy-done", "room-page", "room-page-schedule", "room-page-schedule-old-off", "room-page-history", "phone-room-page", "away-open",
            "onboarding-rooms", "onboarding-demand", "onboarding-tidy", "onboarding-outside", "onboarding-done", "phone-onboarding",
-           "schedule-tools", "schedule-copy", "phone-schedule-tools", "schedule-versions", "schedule-profiles", "schedule-restored", "phone-schedule-profiles"):
+           "schedule-tools", "schedule-copy", "phone-schedule-tools", "schedule-versions", "schedule-profiles", "schedule-restored", "phone-schedule-profiles",
+           "window-card", "window-page", "window-drop", "window-editor", "window-editor-drop"):
     Image.open(f"{work}/{pr}.png").convert("RGB").save(f"{docs}/screenshots/raw/{pr}.png", optimize=True)
 Image.open(f"{work}/social.png").convert("RGB").resize((1280, 640), Image.LANCZOS).save(
     f"{docs}/logo/social-preview.png", optimize=True)

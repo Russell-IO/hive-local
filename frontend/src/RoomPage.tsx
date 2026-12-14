@@ -3,7 +3,7 @@ import type { DeviceTab } from "./DevicePage";
 import { Icon } from "./Icon";
 import { RoomCard } from "./Overview";
 import { RoomPreheatCard } from "./Preheat";
-import { RoomControl, roomModeText } from "./Rooms";
+import { RoomControl, roomModeText, windowText } from "./Rooms";
 import { RoomScheduleDialog } from "./RoomSchedule";
 import { Stats } from "./Stats";
 import type { Device, Hass, Limits, Room, StatusMap } from "./types";
@@ -77,7 +77,10 @@ export function RoomPage({
         </button>
         <div className="page-title">
           <h2>{room.name}</h2>
-          <span className="muted small">{subtitle}</span>
+          <span className="muted small">
+            {subtitle}
+            {windowText(room) && <span className="warn"> · {windowText(room)}</span>}
+          </span>
         </div>
       </div>
       <div className="page-tabs" role="tablist">

@@ -159,6 +159,9 @@ class RoomClimate(ClimateEntity):
             return boost.temperature
         if self.hvac_mode == HVACMode.OFF:
             return None
+        windows = self._rooms.windows
+        if windows is not None and (held := windows.saved_target(self._room_id)) is not None:
+            return held  # the valves are at frost protection while a window's open
         summary = self._summary()
         if summary.get("target") is not None:
             return summary["target"]
@@ -173,10 +176,16 @@ class RoomClimate(ClimateEntity):
             "target_range": summary.get("target_range"),
             "boost_until": boost["until"] if boost else None,
             "boost_remaining": boost["remaining"] if boost else None,
+            # "sensor", "drop" or "valve" while a window's open (#9).
+            "window_open": (self._window() or {}).get("source"),
             # "07:00" while its valves are warming the room up early for that scheduled change.
             "preheat": (self.hass.data[DATA_ROOM_PREHEAT].as_dict(self._room_id)["active_for"]
                         if DATA_ROOM_PREHEAT in self.hass.data else None),
         }
+
+    def _window(self) -> dict[str, Any] | None:
+        windows = self._rooms.windows
+        return windows.as_dict(self._room_id) if windows is not None else None
 
     # -- controls ------------------------------------------------------------------------------
 

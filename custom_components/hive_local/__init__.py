@@ -42,6 +42,7 @@ from .schedule_library_store import DATA_SCHEDULE_LIBRARY, ScheduleLibrary
 from .tidy import DATA_TIDY, Tidy
 from .valve_clock_controller import DATA_VALVE_CLOCKS, ValveClocks
 from .valve_sensor_controller import DATA_VALVE_SENSORS, ValveSensors
+from .window_controller import DATA_WINDOWS, Windows
 from .transports import Transport, Z2MTransport
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,6 +94,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     valve_clocks = ValveClocks(hass, rooms)
     valve_clocks.start()
     hass.data[DATA_VALVE_CLOCKS] = valve_clocks
+    windows = Windows(hass, rooms)
+    await windows.async_load()
+    rooms.windows = windows
+    windows.start()
+    hass.data[DATA_WINDOWS] = windows
     settings = HouseSettings(hass)
     await settings.async_load()
     hass.data[DATA_SETTINGS] = settings

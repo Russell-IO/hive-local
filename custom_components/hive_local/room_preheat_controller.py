@@ -468,7 +468,9 @@ class RoomPreheat:
                     self._end(room_id, st)
 
         new_plan = None
-        if st.enabled and mode == "schedule" and not boosted and "away_restore" not in room:
+        windows = self.hass.data.get(f"{DOMAIN}_windows")  # window_controller.DATA_WINDOWS
+        window_open = windows is not None and windows.is_open(room_id)
+        if st.enabled and mode == "schedule" and not boosted and not window_open and "away_restore" not in room:
             valves = [self.rooms._valve(v) for v in room["valves"]]  # noqa: SLF001
             sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
             current = summarise(valves, sensor.state if sensor else None).get("current_temperature")
