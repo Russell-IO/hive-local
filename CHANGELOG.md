@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.0](https://github.com/elliotwestlake/hive-local/compare/v0.16.0...v0.17.0) (2026-12-14)
+
+
+### New
+
+* **panel:** settings sub-menus ([#91](https://github.com/elliotwestlake/hive-local/issues/91)) ([9d07a88](https://github.com/elliotwestlake/hive-local/commit/9d07a88d6eb77f87bede03cf572723326be57ebb))
+* **rooms:** turn a room's valves down while a window's open ([#93](https://github.com/elliotwestlake/hive-local/issues/93)) ([40bf796](https://github.com/elliotwestlake/hive-local/commit/40bf7968aafec3738c08da15d2297df280e95d0e))
+
 ## [0.16.0](https://github.com/elliotwestlake/hive-local/compare/v0.15.1...v0.16.0) (2026-12-12)
 
 
