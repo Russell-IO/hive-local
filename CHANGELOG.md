@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/elliotwestlake/hive-local/compare/v0.17.0...v0.17.1) (2026-12-16)
+
+
+### Dependencies
+
+* bump @playwright/test in /frontend in the frontend group ([#94](https://github.com/elliotwestlake/hive-local/issues/94)) ([4c9b33f](https://github.com/elliotwestlake/hive-local/commit/4c9b33fc7bdd1c94ffc5344b97ca23e8beea0be2))
+
 ## [0.17.0](https://github.com/elliotwestlake/hive-local/compare/v0.16.0...v0.17.0) (2026-12-14)
 
 
