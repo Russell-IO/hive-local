@@ -333,7 +333,7 @@ class RoomManager:
             known_windows=known_windows,
         )
         if room_id is not None and SCHEDULE not in room_capabilities([self.valve_kind(v) for v in room["valves"]]):
-            await self._async_leave_schedule(room_id)
+            await self._async_leave_schedule(room_id, keep=room["valves"])
         if room_id is None:
             room = {"id": new_room_id({r["id"] for r in self.rooms})} | room
             self.rooms.append(room)
@@ -344,17 +344,19 @@ class RoomManager:
         await self._async_save()
         return room
 
-    async def _async_leave_schedule(self, room_id: str) -> None:
+    async def _async_leave_schedule(self, room_id: str, keep: list[str]) -> None:
         """A valve that can't keep a schedule (a Sonoff TRVZB, #62) is joining: the room goes
         to Manual first, and comes back from Away on Manual rather than Schedule.
 
-        Refused if a valve didn't leave its schedule, keeping the room on Schedule so saving
-        again tries again: a valve that missed it would follow its schedule unseen.
+        Refused if a valve staying in the room (keep) didn't leave its schedule, keeping the room
+        on Schedule so saving again tries again: a valve that missed it would follow its schedule
+        unseen. One leaving the room (removed from HA, say) can't hold the change up.
         """
         from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
 
         room = self._room(room_id)
-        if room.get("mode") == ROOM_SCHEDULE and (failed := await self.async_set_mode(room_id, ROOM_MANUAL)):
+        failed = await self.async_set_mode(room_id, ROOM_MANUAL) if room.get("mode") == ROOM_SCHEDULE else []
+        if failed := [v for v in failed if v in keep]:
             # The valves that did leave it go back on it, so the room is on Schedule as it says.
             await valve_schedule.async_set_room_schedule_mode(self.hass, self, room_id, True)
             room["mode"] = ROOM_SCHEDULE

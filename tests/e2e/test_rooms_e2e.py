@@ -337,6 +337,13 @@ async def test_sonoff_trvzb_joining_a_scheduled_room(hass: HomeAssistant, hass_w
         await rooms.async_save_room({"name": "Hall", "valves": [hive, trvzb]}, hall["id"])
     assert rooms.mode(hall["id"]) == "manual" and rooms._room(hall["id"])["valves"] == [hive, trvzb]
 
+    # A valve HA no longer knows (removed) can't leave its schedule, but it's leaving the room:
+    # replacing it with a TRVZB isn't held up by it.
+    spare = await rooms.async_save_room({"name": "Spare", "valves": [hive]})
+    spare |= {"mode": "schedule", "valves": ["climate.removed_valve"]}
+    await rooms.async_save_room({"name": "Spare", "valves": [trvzb]}, spare["id"])
+    assert rooms.mode(spare["id"]) == "manual" and rooms._room(spare["id"])["valves"] == [trvzb]
+
     # Away from a schedule: back on Manual instead.
     study = await rooms.async_save_room({"name": "Study", "valves": [hive]})
     study |= {"mode": "off", "away_restore": "schedule"}
