@@ -27,6 +27,14 @@ def test_valve_heating_from_hvac_action_or_pi_demand():
     assert not d.valve_reading("heat", {"pi_heating_demand": True}, 1).heating
 
 
+def test_sonoff_trvzb_calls_from_hvac_action_alone():
+    # Zigbee2MQTT's TRVZB has running_state (hvac_action) but no pi_heating_demand.
+    heating = d.valve_reading("heat", {"current_temperature": 18.0, "temperature": 21.0, "hvac_action": "heating"}, 1)
+    assert [n.room for n in d.calling([d.room_need("Room A", [heating])], running=False)] == ["Room A"]
+    idle = d.valve_reading("heat", {"current_temperature": 21.0, "temperature": 21.0, "hvac_action": "idle"}, 1)
+    assert d.calling([d.room_need("Room A", [idle])], running=False) == []
+
+
 def test_room_need_prefers_the_sensor_and_takes_the_highest_target():
     valves = [d.Reading(18.0, 20.0, False), d.Reading(19.0, 21.0, False)]
     assert d.room_need("Lounge", valves) == d.Need("Lounge", 18.5, 21.0, False)

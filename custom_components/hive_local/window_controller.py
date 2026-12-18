@@ -401,7 +401,7 @@ class Windows:
         self._sent[entity_id] = dt_util.utcnow().timestamp()
         try:
             await self.hass.services.async_call(
-                "climate", "set_temperature", {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}, blocking=True
+                "climate", "set_temperature", self.rooms.setpoint(entity_id, temperature), blocking=True
             )
         except HomeAssistantError:
             _LOGGER.warning("Couldn't set %s to %s °C", entity_id, temperature)

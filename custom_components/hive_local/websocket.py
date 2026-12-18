@@ -749,8 +749,16 @@ async def ws_rooms_back_to_schedule(hass, connection, msg: dict[str, Any], rooms
 async def ws_rooms_schedule_get(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
     with _reading(hass, ("room", msg["room_id"])):
         result = await valve_schedule.async_read_room(hass, rooms, msg["room_id"])
+    key = schedule_library.room_key(msg["room_id"])
+    # Only when no valve can be read (every one a Sonoff TRVZB that Zigbee2MQTT has no copy of):
+    # a valve that answered, or failed to, isn't shown an old week. The panel says so likewise.
+    pushed = bool(result["valves"]) and all(v.get("pushed_only") for v in result["valves"])
+    if not result["schedule"] and pushed and (versions := _library(hass).get(key)["versions"]):
+        # Nothing read (a Sonoff TRVZB can't be asked, #62): the last schedule Hive Local sent.
+        result |= {"schedule": versions[0]["schedule"], "complete": versions[0]["complete"]}
+    else:
+        _library(hass).seen(key, result["schedule"], schedule_library.READ)
     hass.data[DATA_ROOM_PREHEAT].schedule_seen(msg["room_id"], result["schedule"])
-    _library(hass).seen(schedule_library.room_key(msg["room_id"]), result["schedule"], schedule_library.READ)
     connection.send_result(msg["id"], result)
 
 

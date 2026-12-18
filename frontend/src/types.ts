@@ -145,9 +145,15 @@ export interface ValveState {
   external_sensor_sent?: number | null; // °C last given to it
   external_sensor_reported?: number | null; // °C it reports holding (-80: its own sensor)
   radiator_covered?: boolean | null;
+  /** Which valve it is: a Hive one, or a Sonoff TRVZB on Zigbee2MQTT (#62). */
+  kind?: ValveKind | null;
 }
 
-/** hive_local/rooms/valves: any Hive valve, for the Devices tab. */
+export type ValveKind = "hive" | "sonoff_trvzb";
+/** What only some valves can do: keep a schedule, use the room sensor, keep their clock set. */
+export type ValveCapability = "schedule" | "room_sensor" | "clock";
+
+/** hive_local/rooms/valves: any valve rooms can use, for the Devices tab. */
 export interface ValveInfo extends ValveState {
   area: string | null;
   room: string | null; // the room it's in, if any
@@ -183,6 +189,8 @@ export interface Room {
   frost?: number;
   /** A schedule is known to be on its valves (read or written here, or it's on Schedule). */
   has_schedule?: boolean;
+  /** What every valve in the room can do (a Sonoff TRVZB can't take the room sensor, #62). */
+  capabilities?: ValveCapability[];
   /** Warming the room up early for its valves' schedule (opt-in). */
   preheat?: PreheatInfo | null;
   /** Window sensors (binary sensors) for open windows (#9). */
@@ -214,6 +222,9 @@ export interface Candidate {
   /** Window sensors only: their device class (window, door, opening, garage_door) and state now. */
   device_class?: string;
   state?: string;
+  /** Valves only: which kind, and what it can do. */
+  kind?: ValveKind;
+  capabilities?: ValveCapability[];
 }
 
 export interface Receiver {
