@@ -40,3 +40,15 @@ def test_payloads_one_per_day_from_the_week_written():
         {"weekly_schedule_monday": "00:00/14 07:00/21 22:00/12"},
         {"weekly_schedule_sunday": "00:00/15 23:00/14"},
     ]
+
+
+def test_payloads_send_the_next_day_again_when_its_midnight_depends_on_a_changed_day():
+    week = {"sunday": [slot("07:00", 21.0), slot("22:00", 18.0)], "monday": [slot("06:30", 20.0), slot("22:00", 12.0)],
+            "tuesday": [slot("00:00", 15.0), slot("07:00", 20.0)]}
+    # Sunday's evening changed: Monday's midnight carries on from it, so Monday goes again.
+    assert z.payloads({"sunday": week["sunday"]}, week) == [
+        {"weekly_schedule_monday": "00:00/18 06:30/20 22:00/12"},
+        {"weekly_schedule_sunday": "00:00/18 07:00/21 22:00/18"},
+    ]
+    # Tuesday starts at midnight itself, so a change to Monday leaves it alone.
+    assert z.payloads({"monday": week["monday"]}, week) == [{"weekly_schedule_monday": "00:00/18 06:30/20 22:00/12"}]

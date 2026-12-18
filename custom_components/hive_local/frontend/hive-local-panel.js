@@ -13255,7 +13255,7 @@ function Ut({ getHass: e }) {
 	}, [e]), /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [
 		/* @__PURE__ */ (0, p.jsx)("p", {
 			className: "muted",
-			children: "A room groups its radiator valves, so you can set, boost and (with Hive valves) schedule them together. Give a room a temperature sensor and its Hive valves heat to its reading instead of their own, taken beside the radiator."
+			children: "A room groups its radiator valves, so you can set, boost and schedule them together. Give a room a temperature sensor and its Hive valves heat to its reading instead of their own, taken beside the radiator."
 		}),
 		s && /* @__PURE__ */ (0, p.jsx)("div", {
 			className: "status error",
@@ -13382,17 +13382,21 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 				...Gt,
 				...n.limits
 			});
-			let r = n.limits.frost;
-			if (r == null) return n;
-			let i = 0, o = Object.fromEntries(Object.entries(n.schedule).map(([e, t]) => [e, (t ?? []).map((e) => e.setpoint <= Gt.heat_min && e.setpoint !== r ? (i++, {
-				...e,
-				setpoint: r
-			}) : e)]));
-			return i ? {
+			let r = n.valves.length && n.valves.every((e) => e.pushed_only) ? {
 				...n,
-				edited: o,
-				note: `Off used to keep the valves at ${Gt.heat_min}°; it's now frost protection, ${r}°. Save to write the change to the valves.`
-			} : n;
+				complete: !0,
+				note: Object.keys(n.schedule).length ? `This is the last schedule Hive Local sent the ${n.valves.length === 1 ? "valve" : "valves"}; they can't send it back.` : `No schedule sent to the ${n.valves.length === 1 ? "valve" : "valves"} yet: add times and Save to send one.`
+			} : n, i = n.limits.frost;
+			if (i == null) return r;
+			let o = 0, c = Object.fromEntries(Object.entries(n.schedule).map(([e, t]) => [e, (t ?? []).map((e) => e.setpoint <= Gt.heat_min && e.setpoint !== i ? (o++, {
+				...e,
+				setpoint: i
+			}) : e)]));
+			return o ? {
+				...r,
+				edited: c,
+				note: `Off used to keep the valves at ${Gt.heat_min}°; it's now frost protection, ${i}°. Save to write the change to the valves.`
+			} : r;
 		},
 		write: async (n) => {
 			let r = await e().callWS({
@@ -13411,7 +13415,7 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 		t.id,
 		t.mode
 	]), f = [];
-	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? f.push(`${e.name} can't send its schedule back, so this is the last one Hive Local sent it.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
+	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? i.some((e) => !e.pushed_only) && f.push(`${e.name} can't send its schedule back, so this shows the other valves'. Saving sends it the days you save.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
 	let h = t.mode === "schedule" ? i.filter((e) => e.schedule_mode === !1) : [];
 	h.length && f.push(`${h.map((e) => e.name).join(", ")} ${h.length === 1 ? "isn't" : "aren't"} following the schedule yet: choose Manual and then Schedule again on the Control tab.`), o.length && i.length > 1 && f.push(`The valves have different times on ${o.map(Kt).join(", ")}. This shows ${i.find((e) => e.days)?.name ?? "the first valve"}'s; saving a day writes it to them all.`);
 	let g = /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [

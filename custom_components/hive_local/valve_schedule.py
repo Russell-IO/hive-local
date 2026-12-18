@@ -295,7 +295,9 @@ async def async_write_room(
 ) -> dict[str, Any]:
     """Write the given days to every valve in the room (one command per day each)."""
     room = rooms._room(room_id)  # noqa: SLF001
-    clean = validate(schedule, max_transitions=MAX_TRANSITIONS, min_setpoint=VALVE_MIN, max_setpoint=VALVE_MAX)
+    # A Sonoff TRVZB's day starts with a change at midnight, so one of its 6 is taken.
+    most = MAX_TRANSITIONS - 1 if _has_trvzb(rooms, room_id) else MAX_TRANSITIONS
+    clean = validate(schedule, max_transitions=most, min_setpoint=VALVE_MIN, max_setpoint=VALVE_MAX)
     week = _last_week(hass, room_id)
     valves = await asyncio.gather(*(_write_one(hass, v, clean, week) for v in room["valves"]))
     failed = [v["entity_id"] for v in valves if v["error"]]
@@ -309,6 +311,26 @@ async def async_write_room(
         "valves": valves,
         "failed": failed,
     }
+
+
+async def async_join(hass: HomeAssistant, rooms: RoomManager, room_id: str, valves: list[str]) -> list[str]:
+    """Valves that just joined the room take its schedule (the newest in the library) and, when
+    it's on Schedule, follow it. Returns the valves that didn't. For a Sonoff TRVZB (#62), whose
+    schedule Hive Local only sends: a Hive valve keeps its own until the room's is next saved."""
+    week = _last_week(hass, room_id)
+    on_schedule = rooms.mode(room_id) == "schedule"
+    failed = []
+    for entity_id in valves:
+        try:
+            link = await async_link(hass, entity_id, week)
+            if week:
+                await link.async_write(week)
+            if on_schedule:
+                await link.async_set_schedule_mode(True)
+        except HomeAssistantError as err:
+            _LOGGER.warning("%s didn't take its room's schedule: %s", _name(hass, entity_id), err)
+            failed.append(entity_id)
+    return failed
 
 
 async def async_set_room_schedule_mode(

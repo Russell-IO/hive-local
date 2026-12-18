@@ -121,7 +121,7 @@ function RoomsStep({ getHass }: { getHass: () => Hass }) {
   return (
     <>
       <p className="muted">
-        A room groups its radiator valves, so you can set, boost and (with Hive valves) schedule them together. Give a room a
+        A room groups its radiator valves, so you can set, boost and schedule them together. Give a room a
         temperature sensor and its Hive valves heat to its reading instead of their own, taken beside the radiator.
       </p>
       {error && <div className="status error">{error}</div>}

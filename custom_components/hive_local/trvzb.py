@@ -32,14 +32,17 @@ def day_text(day: Day, overnight: float | None) -> str:
 
 
 def payloads(days: dict[str, Day], week: dict[str, Day]) -> list[dict[str, str]]:
-    """One Zigbee2MQTT /set payload per day in `days`, Monday first. `week` is the whole schedule
-    as it will be (the days written over the rest), for what each day carries on from."""
+    """One Zigbee2MQTT /set payload per day in `days`, Monday first, plus each following day whose
+    midnight carries on from a changed one. `week` is the whole schedule as it will be (the days
+    written over the rest), for what each day carries on from."""
+    send = set(days) | {DAYS[(DAYS.index(d) + 1) % len(DAYS)] for d in days}
     out = []
     for index, day in enumerate(DAYS):
-        if day in days:
+        slots = days.get(day) or week.get(day)
+        if day in send and slots and (day in days or slots[0]["time"] != MIDNIGHT):
             before = week.get(DAYS[index - 1]) or []
             overnight = float(before[-1]["setpoint"]) if before else None
-            out.append({f"weekly_schedule_{day}": day_text(days[day], overnight)})
+            out.append({f"weekly_schedule_{day}": day_text(slots, overnight)})
     return out
 
 

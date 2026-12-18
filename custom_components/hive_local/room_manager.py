@@ -333,11 +333,18 @@ class RoomManager:
         if room_id is None:
             room = {"id": new_room_id({r["id"] for r in self.rooms})} | room
             self.rooms.append(room)
+            joined = []
         else:
             existing = self._room(room_id)
+            joined = [v for v in room["valves"] if v not in existing["valves"]]
             existing.update(room)
             room = existing
         await self._async_save()
+        # A Sonoff TRVZB is only ever sent its schedule (#62): one joining a room gets the room's.
+        if trvzbs := [v for v in joined if self.valve_kind(v) == SONOFF_TRVZB]:
+            from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
+
+            await valve_schedule.async_join(self.hass, self, room["id"], trvzbs)
         return room
 
     # --- the room's mode (its climate entity: auto / heat / off) ---------------------

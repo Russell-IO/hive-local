@@ -305,8 +305,30 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert [dict(c.data) for c in set_modes] == [{"entity_id": trvzb, "hvac_mode": "auto"}]
     msg = await ws(61, type="hive_local/rooms/set_target", room_id=room_id, temperature=19)
     assert dict(set_temperatures[-1].data) == {"entity_id": trvzb, "temperature": 19}
-    msg = await ws(62, type="hive_local/rooms/mode", room_id=room_id, mode="manual")
-    assert msg["success"] and dict(set_modes[-1].data) == {"entity_id": trvzb, "hvac_mode": "heat"}
+
+    # Another TRVZB joining the room while it's on Schedule is sent the room's week and put on auto.
+    trvzb2 = add_valve(hass, z2m, "sonoff_valve_2", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                       manufacturer="SONOFF", area_id=None, current=18, target=21, battery=90,
+                       identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe654321")})
+    published.clear()
+    with (
+        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 2"),
+        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+    ):
+        msg = await ws(63, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2])
+        assert msg["success"], msg
+        # Its day can't hold 6 changes plus midnight: refused before anything is sent.
+        msg = await ws(64, type="hive_local/rooms/schedule/set", room_id=room_id,
+                       schedule={"tuesday": [{"time": f"0{h}:00", "setpoint": 20} for h in range(1, 7)]})
+        assert not msg["success"]
+    assert {(t, next(iter(p))) for t, p in published} == {
+        ("zigbee2mqtt/Sonoff valve 2/set", "weekly_schedule_monday"), ("zigbee2mqtt/Sonoff valve 2/set", "weekly_schedule_sunday")}
+    assert dict(set_modes[-1].data) == {"entity_id": trvzb2, "hvac_mode": "auto"}
+
+    msg = await ws(65, type="hive_local/rooms/mode", room_id=room_id, mode="manual")
+    assert msg["success"]
+    assert {(c.data["entity_id"], c.data["hvac_mode"]) for c in set_modes[-2:]} == {(trvzb, "heat"), (trvzb2, "heat")}
 
     # With a Hive valve as well, the Hive valve still gets the room sensor; the TRVZB doesn't.
     msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive], sensor=sensor)
@@ -325,6 +347,12 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert sent[hive] == {"entity_id": hive, "temperature": 12.0}
     assert await hass.data["hive_local_windows"]._async_set_one(trvzb, 12.0)
     assert dict(set_temperatures[-1].data) == {"entity_id": trvzb, "temperature": 12.0, "hvac_mode": "heat"}
+
+    # A Hive-only room whose read failed isn't shown an old schedule as if it had been read.
+    hall = await rooms.async_save_room({"name": "Hall", "valves": [hive]})
+    hass.data["hive_local_schedule_library"].seen(f"room/{hall['id']}", {"monday": [{"time": "07:00", "setpoint": 20.0}]}, "write")
+    msg = await ws(95, type="hive_local/rooms/schedule/get", room_id=hall["id"])
+    assert msg["success"] and msg["result"]["schedule"] == {}
 
     assert not [r for r in caplog.records if r.name.startswith("custom_components.hive_local") and r.levelname in ("WARNING", "ERROR")]
 

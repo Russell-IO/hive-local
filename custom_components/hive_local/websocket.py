@@ -750,7 +750,8 @@ async def ws_rooms_schedule_get(hass, connection, msg: dict[str, Any], rooms: Ro
     with _reading(hass, ("room", msg["room_id"])):
         result = await valve_schedule.async_read_room(hass, rooms, msg["room_id"])
     key = schedule_library.room_key(msg["room_id"])
-    if not result["schedule"] and (versions := _library(hass).get(key)["versions"]):
+    pushed = any(v.get("pushed_only") for v in result["valves"])
+    if not result["schedule"] and pushed and (versions := _library(hass).get(key)["versions"]):
         # Nothing read (a Sonoff TRVZB can't be asked, #62): the last schedule Hive Local sent.
         result |= {"schedule": versions[0]["schedule"], "complete": versions[0]["complete"]}
     else:
