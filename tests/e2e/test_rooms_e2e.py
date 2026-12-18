@@ -216,6 +216,12 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     hive = add_valve(hass, zha, "hall_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
                      current=19, target=20, battery=80)
     entities = er.async_get(hass)
+    # The Hive valve's external room sensor number (ZHA's Danfoss Ally entity, °C).
+    hive_number = entities.async_get_or_create(
+        "number", "zigbee_a", "00:15:bc:00:1a:01:02:04-1-external_measured_room_sensor",
+        device_id=entities.async_get(hive).device_id, translation_key="external_temperature_sensor",
+        suggested_object_id="hall_valve_external_temperature_sensor", config_entry=zha).entity_id
+    hass.states.async_set(hive_number, "-80.0", {"min": -80, "max": 35, "step": 0.01, "unit_of_measurement": "°C"})
     sensor = entities.async_get_or_create(
         "sensor", "zigbee_a", "room-a-temp", suggested_object_id="room_a_temperature", config_entry=zha).entity_id
     hass.states.async_set(sensor, "18.2", {"device_class": "temperature", "unit_of_measurement": "°C"})
@@ -272,10 +278,13 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert not msg["success"] and "schedule" in msg["error"]["message"]
     assert rooms.mode(room_id) == "manual"
 
-    # With a Hive valve as well, the room still can't do what the TRVZB can't.
-    msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive])
+    # With a Hive valve as well, the room still can't do what the TRVZB can't, but the Hive
+    # valve still gets the room sensor.
+    msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive], sensor=sensor)
     assert msg["success"], msg
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert rooms.status()["rooms"][0]["capabilities"] == []
+    assert [c.data["entity_id"] for c in set_values] == [hive_number]
     # The Danfoss schedule keys only ever go to the Hive valve, never the TRVZB.
     linked = []
 
@@ -290,6 +299,17 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
         with pytest.raises(HomeAssistantError):
             await valve_schedule.async_write_room(hass, rooms, room_id, {"monday": [{"time": "06:00", "setpoint": 20}]})
     assert linked == [hive, hive, hive]
+
+    # Off (frost protection) and an open-window hold put the TRVZB on heat too; the Hive valve
+    # is sent the temperature alone, as before.
+    set_temperatures.clear()
+    msg = await ws(90, type="hive_local/rooms/mode", room_id=room_id, mode="off")
+    assert msg["success"], msg
+    sent = {c.data["entity_id"]: dict(c.data) for c in set_temperatures}
+    assert sent[trvzb] == {"entity_id": trvzb, "temperature": 12.0, "hvac_mode": "heat"}
+    assert sent[hive] == {"entity_id": hive, "temperature": 12.0}
+    assert await hass.data["hive_local_windows"]._async_set_one(trvzb, 12.0)
+    assert dict(set_temperatures[-1].data) == {"entity_id": trvzb, "temperature": 12.0, "hvac_mode": "heat"}
 
     assert not [r for r in caplog.records if r.name.startswith("custom_components.hive_local") and r.levelname in ("WARNING", "ERROR")]
 
