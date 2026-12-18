@@ -190,7 +190,7 @@ const TRVZB = params.get("trvzb") === "1";
 if (TRVZB) {
   const bedroom = ROOMS.find((r) => r.name === "Bedroom");
   Object.assign(bedroom, {
-    valves: ["climate.sonoff_valve"], sensor: "sensor.study", sensor_name: "Study temperature", capabilities: [],
+    valves: ["climate.sonoff_valve"], sensor: "sensor.study", sensor_name: "Study temperature", capabilities: ["schedule"],
     external_sensor: "unsupported", current_temperature: 17.6, temperature_source: "sensor", target: 20, target_range: null,
     heating: true, heating_valves: ["climate.sonoff_valve"], lowest_battery: 88,
     valve_states: [{ ...valve("climate.sonoff_valve", "Sonoff valve", 17.4, 20, "heating", 88), kind: "sonoff_trvzb", identify: false, external_sensor: "unsupported" }],
@@ -213,7 +213,7 @@ const CANDIDATES = {
     { entity_id: "climate.study", name: "Study valve", area: "Study" },
     ...MANY,
   ].map((v) => ({ ...v, kind: "hive", capabilities: HIVE_CAN }))
-    .concat(TRVZB ? [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", area: "Bedroom", kind: "sonoff_trvzb", capabilities: [] }] : []),
+    .concat(TRVZB ? [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", area: "Bedroom", kind: "sonoff_trvzb", capabilities: ["schedule"] }] : []),
   sensors: [
     { entity_id: "sensor.lounge", name: "Lounge temperature", area: "Lounge" },
     { entity_id: "sensor.study", name: "Study temperature", area: "Study" },
@@ -413,6 +413,13 @@ const hass = {
         };
       }
       case "hive_local/rooms/schedule/get":
+        // ?trvzb=1: the Bedroom's Sonoff TRVZB, whose schedule is only ever sent to it (#62).
+        if (TRVZB && msg.room_id === "b2")
+          return {
+            schedule: Object.fromEntries(Object.entries(SCHEDULES.heat).map(([d, slots]) => [d, slots.map((t) => (t.setpoint <= 1 ? { ...t, setpoint: 12 } : t))])),
+            complete: true, differs: [], limits: { max_transitions: 5, heat_min: 5, heat_max: 32, frost: 12 },
+            valves: [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", transport: "z2m", days: 0, complete: false, error: null, clock: { offset: null, ok: true, set: false, managed: "z2m" }, schedule_mode: false, pushed_only: true }],
+          };
         return {
           // The valves' Off is frost protection (12°); ?oldoff=1: days saved before that, at 5°.
           schedule: Object.fromEntries(Object.entries(SCHEDULES.heat).map(([d, slots]) => [d, slots.map((t) => (t.setpoint <= 1 ? { ...t, setpoint: params.get("oldoff") === "1" ? 5 : 12 } : t))])),
@@ -420,8 +427,8 @@ const hass = {
           differs: ["saturday"],
           limits: { max_transitions: 6, heat_min: 5, heat_max: 32, frost: 12 },
           valves: [
-            { entity_id: "climate.lounge_bay", name: "Lounge bay valve", transport: "zha", days: 7, complete: true, error: null, clock: { offset: -3600, ok: false, set: false }, schedule_mode: false },
-            { entity_id: "climate.lounge_door", name: "Lounge door valve", transport: "zha", days: 7, complete: true, error: null, clock: { offset: 12, ok: true, set: false }, schedule_mode: false },
+            { entity_id: "climate.lounge_bay", name: "Lounge bay valve", transport: "zha", days: 7, complete: true, error: null, clock: { offset: -3600, ok: false, set: false }, schedule_mode: false, pushed_only: false },
+            { entity_id: "climate.lounge_door", name: "Lounge door valve", transport: "zha", days: 7, complete: true, error: null, clock: { offset: 12, ok: true, set: false }, schedule_mode: false, pushed_only: false },
           ],
         };
       case "hive_local/rooms/mode":

@@ -525,7 +525,6 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const mode: RoomMode = room.mode ?? "manual";
-  const modes = room.capabilities?.includes("schedule") ?? true ? ROOM_MODES : ROOM_MODES.filter((m) => m.id !== "schedule");
   const failedText = (failed: string[]) => {
     const names = room.valve_states.filter((v) => failed.includes(v.entity_id)).map((v) => v.name);
     return `Didn't take on ${names.join(", ")}. It may be asleep: press its dial to wake it and try again.`;
@@ -613,7 +612,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
         />
       )}
       <div className="segmented full" role="radiogroup" aria-label="Mode">
-        {modes.map((m) => (
+        {ROOM_MODES.map((m) => (
           <button key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? "on" : ""} disabled={busy} onClick={() => mode !== m.id && setMode(m.id)}>
             {m.label}
           </button>

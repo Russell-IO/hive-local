@@ -13,6 +13,8 @@ interface ValveRead {
   error: string | null;
   clock?: { offset: number | null; ok: boolean; set: boolean; managed?: string; error?: string };
   schedule_mode?: boolean | null;
+  /** A Sonoff TRVZB (#62): its schedule is sent to it, but it can't send one back. */
+  pushed_only?: boolean;
 }
 
 interface ValveWrite {
@@ -21,6 +23,7 @@ interface ValveWrite {
   commands: number;
   error: string | null;
   clock?: { offset: number | null; ok: boolean; set: boolean; was?: number | null };
+  pushed_only?: boolean;
 }
 
 const LIMITS: Limits = { max_transitions: 6, heat_min: 5, heat_max: 32, boost_min_temp: 5, boost_max_minutes: 360, water_on: 22, water_off: 1 };
@@ -100,10 +103,12 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
         const days = DAYS.filter((d) => d in r.schedule).map(short).join(", ");
         const clocks = r.valves.filter((v) => v.clock?.set).map((v) => v.name);
         const failed = r.valves.filter((v) => v.error);
+        // A valve that can't send its schedule back (a Sonoff TRVZB) can't be read to confirm.
+        const confirm = r.valves.every((v) => v.pushed_only) ? "" : " Read back to confirm they kept it.";
         const parts = [
           failed.length
             ? `Wrote ${days} to ${r.valves.length - failed.length} of ${r.valves.length} valves. ${failed.map((v) => `${v.name}: ${v.error}`).join(" ")}`
-            : `Wrote ${days} to ${r.valves.length === 1 ? "the valve" : `all ${r.valves.length} valves`}. Read back to confirm they kept it.`,
+            : `Wrote ${days} to ${r.valves.length === 1 ? "the valve" : `all ${r.valves.length} valves`}.${confirm}`,
           clocks.length ? `Set the clock on ${clocks.join(", ")}.` : "",
         ];
         return { schedule: r.schedule, note: parts.filter(Boolean).join(" "), error: failed.length > 0 };
@@ -116,6 +121,7 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
   const notes: string[] = [];
   for (const v of valves) {
     if (v.error) notes.push(`${v.name} didn't answer: ${v.error}`);
+    else if (v.pushed_only) notes.push(`${v.name} can't send its schedule back, so this is the last one Hive Local sent it.`);
     else if (!v.complete) notes.push(`${v.name} sent ${v.days} of 7 days.`);
     if (v.clock && !v.clock.ok && !v.error) notes.push(`${v.name}: ${clockText(v.clock.offset)}. It's set automatically, or when you save.`);
   }

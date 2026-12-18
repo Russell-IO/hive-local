@@ -170,8 +170,8 @@ function AddDeviceSheet({ onClose }: { onClose: () => void }) {
               <b>Radiator valve</b>
               <span className="muted small">
                 {valveHelp
-                  ? "Pair it with ZHA or Zigbee2MQTT first (Settings → Devices & services). It then appears here, and you can put it in a room in the Settings tab."
-                  : "A Hive radiator valve (UK7004240)."}
+                  ? "Pair it first (Settings → Devices & services): a Hive valve with ZHA or Zigbee2MQTT, a Sonoff TRVZB with Zigbee2MQTT. It then appears here, and you can put it in a room in the Settings tab."
+                  : "A Hive radiator valve (UK7004240), or a Sonoff TRVZB on Zigbee2MQTT."}
               </span>
             </span>
             <Icon name={valveHelp ? "chevron-up" : "chevron-down"} />

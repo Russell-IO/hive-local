@@ -7,7 +7,7 @@ order: 3
 
 A room is a set of **radiator valves**, an optional temperature sensor, and the receiver whose zone heats it. Rooms appear as cards on the Overview.
 
-Rooms work with Hive radiator valves (UK7004240) on either Zigbee2MQTT or ZHA, and Sonoff TRVZBs on Zigbee2MQTT. A TRVZB keeps no schedule of its own and can't heat to the room sensor's reading yet, so a room with one has no Schedule tab or pre-heat (see [Hardware](/docs/hardware/#radiator-valves)). Hive Local uses the valves' own Home Assistant climate entities, so pair them as you would any Zigbee device first.
+Rooms work with Hive radiator valves (UK7004240) on either Zigbee2MQTT or ZHA, and Sonoff TRVZBs on Zigbee2MQTT. A TRVZB takes the room's schedule but can't send it back, and can't heat to the room sensor's reading yet (see [Hardware](/docs/hardware/#radiator-valves)). Hive Local uses the valves' own Home Assistant climate entities, so pair them as you would any Zigbee device first.
 
 ## Setting up rooms
 

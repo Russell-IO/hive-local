@@ -767,6 +767,11 @@
         "string"
        ]
       },
+      "pushed_only": {
+       "type": [
+        "boolean"
+       ]
+      },
       "schedule_mode": {
        "type": [
         "boolean"
@@ -785,6 +790,7 @@
       "entity_id",
       "error",
       "name",
+      "pushed_only",
       "schedule_mode",
       "transport"
      ]

@@ -40,7 +40,8 @@ SCHEDULE = "schedule"
 ROOM_SENSOR = "room_sensor"
 CLOCK = "clock"
 ALL_CAPABILITIES = frozenset({SCHEDULE, ROOM_SENSOR, CLOCK})
-_CAPABILITIES = {HIVE: ALL_CAPABILITIES}
+# A TRVZB's schedule is only pushed (trvzb.py); the room sensor on it is to come.
+_CAPABILITIES = {HIVE: ALL_CAPABILITIES, SONOFF_TRVZB: frozenset({SCHEDULE})}
 
 
 def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
@@ -61,7 +62,8 @@ def room_capabilities(kinds: list[str | None]) -> set[str]:
     """What every valve in a room can do.
 
     A valve of no known kind (None: its entity renamed or its device removed in HA) takes
-    nothing away; only a known valve that can't do something (a Sonoff TRVZB) does.
+    nothing away; only a known valve that can't do something (a Sonoff TRVZB, the room
+    sensor) does.
     """
     return set(ALL_CAPABILITIES).intersection(*(valve_capabilities(kind) for kind in kinds if kind is not None))
 

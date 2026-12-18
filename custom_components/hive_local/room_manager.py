@@ -27,7 +27,6 @@ from . import valve_sensor
 from .const import DOMAIN
 from .window import WINDOW_CLASSES
 from .rooms import (
-    SCHEDULE,
     SONOFF_TRVZB,
     RoomError,
     clean_room,
@@ -134,11 +133,13 @@ class RoomManager:
     def setpoint(self, entity_id: str, temperature: float) -> dict[str, Any]:
         """climate.set_temperature's data to set a valve to temperature.
 
-        A Sonoff TRVZB has its own off and auto (its own schedule) as well as heat: a room
-        setting it means heat, or it could stay off or follow its schedule instead (#62).
+        A Sonoff TRVZB has its own off and auto (its schedule, #62) as well as heat. Off the
+        room's Schedule a setpoint means heat, or it could stay off or follow its schedule
+        instead; on Schedule it's left on auto, holding the setpoint until its next change.
         """
         data: dict[str, Any] = {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}
-        if self.valve_kind(entity_id) == SONOFF_TRVZB:
+        on_schedule = any(entity_id in r["valves"] and r.get("mode") == ROOM_SCHEDULE for r in self.rooms)
+        if self.valve_kind(entity_id) == SONOFF_TRVZB and not on_schedule:
             data["hvac_mode"] = "heat"
         return data
 
@@ -267,13 +268,10 @@ class RoomManager:
                     "away": "away_restore" in room,
                     # A schedule has been read from or written to its valves, so "back to
                     # schedule" has something known to go back to (a new valve's is the factory's).
-                    "has_schedule": SCHEDULE in capabilities
-                    and (
-                        room.get("mode") == ROOM_SCHEDULE
-                        or bool(library and library.get(f"room/{room['id']}")["versions"])
-                    ),
-                    # What every valve can do: the panel hides the schedule and the room sensor
-                    # on the valves when one can't (a Sonoff TRVZB, #62).
+                    "has_schedule": room.get("mode") == ROOM_SCHEDULE
+                    or bool(library and library.get(f"room/{room['id']}")["versions"]),
+                    # What every valve can do: the panel hides the room sensor on the valves
+                    # when none can take it (a Sonoff TRVZB, #62).
                     "capabilities": sorted(capabilities),
                     "windows": room.get("windows") or [],
                     "window_detection": room.get("window_detection", True),
@@ -332,8 +330,6 @@ class RoomManager:
             receivers=[r["entry_id"] for r in self.receivers()],
             known_windows=known_windows,
         )
-        if room_id is not None and SCHEDULE not in room_capabilities([self.valve_kind(v) for v in room["valves"]]):
-            await self._async_leave_schedule(room_id, keep=room["valves"])
         if room_id is None:
             room = {"id": new_room_id({r["id"] for r in self.rooms})} | room
             self.rooms.append(room)
@@ -343,31 +339,6 @@ class RoomManager:
             room = existing
         await self._async_save()
         return room
-
-    async def _async_leave_schedule(self, room_id: str, keep: list[str]) -> None:
-        """A valve that can't keep a schedule (a Sonoff TRVZB, #62) is joining: the room goes
-        to Manual first, and comes back from Away on Manual rather than Schedule.
-
-        Refused if a valve staying in the room (keep) didn't leave its schedule, keeping the room
-        on Schedule so saving again tries again: a valve that missed it would follow its schedule
-        unseen. One leaving the room (removed from HA, say) can't hold the change up.
-        """
-        from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
-
-        room = self._room(room_id)
-        failed = await self.async_set_mode(room_id, ROOM_MANUAL) if room.get("mode") == ROOM_SCHEDULE else []
-        if failed := [v for v in failed if v in keep]:
-            # The valves that did leave it go back on it, so the room is on Schedule as it says.
-            await valve_schedule.async_set_room_schedule_mode(self.hass, self, room_id, True)
-            room["mode"] = ROOM_SCHEDULE
-            await self._async_save()
-            names = ", ".join(s.name if (s := self.hass.states.get(v)) else v for v in failed)
-            raise RoomError(
-                f"{names} didn't leave the valves' schedule, which the new valve can't follow. "
-                "It may be asleep: press its dial, then save again"
-            )
-        if room.get("away_restore") == ROOM_SCHEDULE:
-            room["away_restore"] = ROOM_MANUAL
 
     # --- the room's mode (its climate entity: auto / heat / off) ---------------------
 
@@ -395,8 +366,6 @@ class RoomManager:
 
         if mode not in ROOM_MODES:
             raise RoomError(f"Unknown mode: {mode}")
-        if mode == ROOM_SCHEDULE and SCHEDULE not in self.capabilities(room_id):
-            raise RoomError("Not every valve in this room can keep a schedule")
         room = self._room(room_id)
         if not away and room.pop("away_restore", None) is not None:
             # Changed by hand while away: it stays as set when you come back.
