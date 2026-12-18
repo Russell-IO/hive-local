@@ -13385,7 +13385,7 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 			let r = n.valves.length && n.valves.every((e) => e.pushed_only) ? {
 				...n,
 				complete: !0,
-				note: Object.keys(n.schedule).length ? `This is the last schedule Hive Local sent the ${n.valves.length === 1 ? "valve" : "valves"}; they can't send it back.` : `No schedule sent to the ${n.valves.length === 1 ? "valve" : "valves"} yet: add times and Save to send one.`
+				note: Object.keys(n.schedule).length ? `This is the last schedule Hive Local sent the ${n.valves.length === 1 ? "valve" : "valves"}: Zigbee2MQTT has no copy of it.` : `No schedule sent to the ${n.valves.length === 1 ? "valve" : "valves"} yet: add times and Save to send one.`
 			} : n, i = n.limits.frost;
 			if (i == null) return r;
 			let o = 0, c = Object.fromEntries(Object.entries(n.schedule).map(([e, t]) => [e, (t ?? []).map((e) => e.setpoint <= Gt.heat_min && e.setpoint !== i ? (o++, {
@@ -13403,10 +13403,10 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 				type: "hive_local/rooms/schedule/set",
 				room_id: t.id,
 				schedule: n
-			}), i = _.filter((e) => e in r.schedule).map(Kt).join(", "), a = r.valves.filter((e) => e.clock?.set).map((e) => e.name), o = r.valves.filter((e) => e.error), s = r.valves.every((e) => e.pushed_only) ? "" : " Read back to confirm they kept it.", c = [o.length ? `Wrote ${i} to ${r.valves.length - o.length} of ${r.valves.length} valves. ${o.map((e) => `${e.name}: ${e.error}`).join(" ")}` : `Wrote ${i} to ${r.valves.length === 1 ? "the valve" : `all ${r.valves.length} valves`}.${s}`, a.length ? `Set the clock on ${a.join(", ")}.` : ""];
+			}), i = _.filter((e) => e in r.schedule).map(Kt).join(", "), a = r.valves.filter((e) => e.clock?.set).map((e) => e.name), o = r.valves.filter((e) => e.error), s = [o.length ? `Wrote ${i} to ${r.valves.length - o.length} of ${r.valves.length} valves. ${o.map((e) => `${e.name}: ${e.error}`).join(" ")}` : `Wrote ${i} to ${r.valves.length === 1 ? "the valve" : `all ${r.valves.length} valves`}. Read back to confirm they kept it.`, a.length ? `Set the clock on ${a.join(", ")}.` : ""];
 			return {
 				schedule: r.schedule,
-				note: c.filter(Boolean).join(" "),
+				note: s.filter(Boolean).join(" "),
 				error: o.length > 0
 			};
 		}
@@ -13415,7 +13415,7 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 		t.id,
 		t.mode
 	]), f = [];
-	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? i.some((e) => !e.pushed_only) && f.push(`${e.name} can't send its schedule back, so this shows the other valves'. Saving sends it the days you save.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
+	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? i.some((e) => !e.pushed_only) && f.push(`Zigbee2MQTT has no copy of ${e.name}'s schedule, so this shows the other valves'. Saving sends it the days you save.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
 	let h = t.mode === "schedule" ? i.filter((e) => e.schedule_mode === !1) : [];
 	h.length && f.push(`${h.map((e) => e.name).join(", ")} ${h.length === 1 ? "isn't" : "aren't"} following the schedule yet: choose Manual and then Schedule again on the Control tab.`), o.length && i.length > 1 && f.push(`The valves have different times on ${o.map(Kt).join(", ")}. This shows ${i.find((e) => e.days)?.name ?? "the first valve"}'s; saving a day writes it to them all.`);
 	let g = /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [

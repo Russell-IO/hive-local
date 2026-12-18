@@ -52,3 +52,21 @@ def test_payloads_send_the_next_day_again_when_its_midnight_depends_on_a_changed
     ]
     # Tuesday starts at midnight itself, so a change to Monday leaves it alone.
     assert z.payloads({"monday": week["monday"]}, week) == [{"weekly_schedule_monday": "00:00/18 06:30/20 22:00/12"}]
+
+
+def test_read_week_from_zigbee2mqtts_text():
+    texts = {
+        "sunday": "00:00/16 07:00/19 10:00/19 10:00/19 10:00/19 23:00/16",
+        "monday": "00:00/16 07:00/19 10:00/16 10:00/16 17:00/19 23:00/16",
+        "tuesday": "00:00/18 07:00/19 23:00/16",
+        "wednesday": None,  # not known to Zigbee2MQTT
+    }
+    week = z.read_week(texts)
+    # Repeats dropped; a midnight change that only carries on from the evening before is the one
+    # Hive Local adds when it writes, so it's left out (Sunday ends at 16°, so Monday's goes).
+    assert week["monday"] == [slot("07:00", 19.0), slot("10:00", 16.0), slot("17:00", 19.0), slot("23:00", 16.0)]
+    # A real change at midnight (18° after Monday's 16°) stays.
+    assert week["tuesday"][0] == slot("00:00", 18.0)
+    assert "wednesday" not in week
+    # Round trip: what's read writes back as the same text.
+    assert z.payloads({"monday": week["monday"]}, week) == [{"weekly_schedule_monday": "00:00/16 07:00/19 10:00/16 17:00/19 23:00/16"}]

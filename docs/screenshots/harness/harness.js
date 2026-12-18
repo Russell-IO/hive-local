@@ -418,7 +418,7 @@ const hass = {
           return {
             schedule: Object.fromEntries(Object.entries(SCHEDULES.heat).map(([d, slots]) => [d, slots.map((t) => (t.setpoint <= 1 ? { ...t, setpoint: 12 } : t))])),
             complete: true, differs: [], limits: { max_transitions: 5, heat_min: 5, heat_max: 32, frost: 12 },
-            valves: [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", transport: "z2m", days: 0, complete: false, error: null, clock: { offset: null, ok: true, set: false, managed: "z2m" }, schedule_mode: false, pushed_only: true }],
+            valves: [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", transport: "z2m", days: 0, complete: false, error: null, clock: { offset: null, ok: true, set: false, managed: "z2m" }, schedule_mode: false, pushed_only: false }],
           };
         return {
           // The valves' Off is frost protection (12°); ?oldoff=1: days saved before that, at 5°.

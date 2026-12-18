@@ -14,9 +14,11 @@ Zigbee2MQTT: the Ally's `schedule_<day>` keys (zigbee-herdsman-converters
 `danfossWeeklySchedule`, one setWeeklySchedule per key) on the valve's own topic, found
 from its IEEE address in bridge/devices. Z2M keeps the valve's clock set itself.
 
-A Sonoff TRVZB on Zigbee2MQTT (#62) is only ever written (`weekly_schedule_<day>`, trvzb.py):
-it can't be asked for its schedule, so a read shows the last one Hive Local sent it (from the
-schedule library). It follows it in its own "auto" mode, which the room's Schedule turns on.
+A Sonoff TRVZB on Zigbee2MQTT (#62) is written with `weekly_schedule_<day>` (trvzb.py). It
+can't be asked for its schedule, so a read takes what Zigbee2MQTT last set or heard from it,
+from the valve's `weekly_schedule_<day>` text entities; without those it shows the last one
+Hive Local sent (the schedule library). It follows it in its own "auto" mode, which the room's
+Schedule turns on.
 
 Unverified on real valves: the timings for a sleepy valve, and whether the Ally takes
 6 transitions with repeats as the receiver does.
@@ -47,6 +49,7 @@ from .const import (
 from .room_manager import RoomManager
 from .rooms import SONOFF_TRVZB, valve_kind
 from .trvzb import payloads as trvzb_payloads
+from .trvzb import read_week as trvzb_read_week
 from .schedule import DAYS, validate
 from .trv import (
     VALVE_MAX,
@@ -147,19 +150,28 @@ class Z2MValve:
 
 
 class TRVZBValve:
-    """A Sonoff TRVZB on Zigbee2MQTT: its schedule is pushed, never read (#62)."""
+    """A Sonoff TRVZB on Zigbee2MQTT (#62): written with weekly_schedule_<day>, read from what
+    Zigbee2MQTT keeps of it (the valve's text entities)."""
 
     transport = "z2m"
-    pushed_only = True
 
-    def __init__(self, hass: HomeAssistant, ieee: str, entity_id: str, week: Schedule) -> None:
+    def __init__(self, hass: HomeAssistant, ieee: str, entity_id: str, device_id: str, week: Schedule) -> None:
         self.hass = hass
         self.ieee = ieee
         self.entity_id = entity_id
+        self.device_id = device_id
         self.week = week  # the room's last known week, for what a day carries on from
+        self.pushed_only = True  # until Zigbee2MQTT's copy of its schedule is found
 
     async def async_read(self) -> Schedule:
-        return {}
+        texts = {}
+        for entry in er.async_entries_for_device(er.async_get(self.hass), self.device_id):
+            day = next((d for d in DAYS if entry.domain == "text" and entry.entity_id.endswith(f"weekly_schedule_{d}")), None)
+            if day and (state := self.hass.states.get(entry.entity_id)):
+                texts[day] = state.state
+        week = trvzb_read_week(texts)
+        self.pushed_only = not week
+        return week
 
     async def async_write(self, schedule: Schedule) -> int:
         try:
@@ -216,7 +228,7 @@ async def async_link(hass: HomeAssistant, entity_id: str, week: Schedule | None 
 
         return ZHAValve(hass, device.id, entity_id)
     if valve_kind(device.model, device.model_id) == SONOFF_TRVZB:
-        return TRVZBValve(hass, ieee, entity_id, week or {})
+        return TRVZBValve(hass, ieee, entity_id, device.id, week or {})
     return Z2MValve(hass, await _async_z2m_topic(hass, ieee))
 
 
@@ -230,8 +242,8 @@ async def _read_one(hass: HomeAssistant, entity_id: str) -> tuple[dict[str, Any]
     try:
         link = await async_link(hass, entity_id)
         out["transport"] = link.transport
-        out["pushed_only"] = getattr(link, "pushed_only", False)
         schedule = await link.async_read()
+        out["pushed_only"] = getattr(link, "pushed_only", False)
     except HomeAssistantError as err:
         return out | {"days": 0, "complete": False, "error": str(err)}, {}
     out |= {"days": len(schedule), "complete": len(schedule) == len(DAYS), "error": None}
@@ -278,7 +290,6 @@ async def _write_one(hass: HomeAssistant, entity_id: str, schedule: Schedule, we
     try:
         link = await async_link(hass, entity_id, week)
         out["transport"] = link.transport
-        out["pushed_only"] = getattr(link, "pushed_only", False)
         try:
             # Before writing: a valve on the wrong time runs the schedule at the wrong times.
             out["clock"] = await link.async_clock(fix=True)
@@ -295,10 +306,15 @@ async def async_write_room(
 ) -> dict[str, Any]:
     """Write the given days to every valve in the room (one command per day each)."""
     room = rooms._room(room_id)  # noqa: SLF001
-    # A Sonoff TRVZB's day starts with a change at midnight, so one of its 6 is taken.
-    most = MAX_TRANSITIONS - 1 if _has_trvzb(rooms, room_id) else MAX_TRANSITIONS
-    clean = validate(schedule, max_transitions=most, min_setpoint=VALVE_MIN, max_setpoint=VALVE_MAX)
+    clean = validate(schedule, max_transitions=MAX_TRANSITIONS, min_setpoint=VALVE_MIN, max_setpoint=VALVE_MAX)
     week = _last_week(hass, room_id)
+    if _has_trvzb(rooms, room_id):
+        # A Sonoff TRVZB's day starts with a change at midnight: refuse a day that won't fit
+        # before anything is sent, rather than leave the valves disagreeing.
+        try:
+            trvzb_payloads(clean, week | clean)
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
     valves = await asyncio.gather(*(_write_one(hass, v, clean, week) for v in room["valves"]))
     failed = [v["entity_id"] for v in valves if v["error"]]
     if valves and len(failed) == len(valves):

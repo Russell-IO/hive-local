@@ -279,11 +279,21 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
         patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
         patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
     ):
-        msg = await ws(50, type="hive_local/rooms/schedule/get", room_id=room_id)
+        msg = await ws(48, type="hive_local/rooms/schedule/get", room_id=room_id)
         assert msg["success"], msg
         assert msg["result"]["schedule"] == {} and msg["result"]["valves"][0]["pushed_only"] is True
         # Its day starts with a change at midnight, so the editor allows one fewer.
         assert msg["result"]["limits"]["max_transitions"] == 5
+        # What Zigbee2MQTT keeps of its schedule (the valve's text entities) is what a read shows.
+        text = entities.async_get_or_create(
+            "text", "zigbee_b", "0x0ceff6fffe123456_weekly_schedule_friday_zigbee2mqtt",
+            device_id=entities.async_get(trvzb).device_id, suggested_object_id="sonoff_valve_weekly_schedule_friday",
+            config_entry=z2m).entity_id
+        hass.states.async_set(text, "00:00/16 07:00/19 10:00/16 10:00/16 17:00/19 23:00/16")
+        msg = await ws(49, type="hive_local/rooms/schedule/get", room_id=room_id)
+        assert msg["result"]["valves"][0]["pushed_only"] is False
+        assert msg["result"]["schedule"]["friday"][0] == {"time": "00:00", "setpoint": 16.0}
+        hass.states.async_remove(text)
         msg = await ws(51, type="hive_local/rooms/schedule/set", room_id=room_id,
                        schedule={"sunday": [{"time": "07:00", "setpoint": 21}, {"time": "22:00", "setpoint": 14}]})
         assert msg["success"], msg
@@ -295,9 +305,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
             ("zigbee2mqtt/Sonoff valve/set", {"weekly_schedule_sunday": "00:00/14 07:00/21 22:00/14"}),
             ("zigbee2mqtt/Sonoff valve/set", {"weekly_schedule_monday": "00:00/14 06:30/20.5 22:00/12"}),
         ]
-        # A read shows what was sent.
+        # Without Zigbee2MQTT's copy, a read shows what was last read or sent (Friday was read above).
         msg = await ws(53, type="hive_local/rooms/schedule/get", room_id=room_id)
-        assert set(msg["result"]["schedule"]) == {"sunday", "monday"}
+        assert set(msg["result"]["schedule"]) == {"friday", "sunday", "monday"}
 
     # The room's Schedule puts it on its own auto; a target then leaves it there; Manual is heat.
     msg = await ws(60, type="hive_local/rooms/mode", room_id=room_id, mode="schedule")
@@ -323,7 +333,7 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
                        schedule={"tuesday": [{"time": f"0{h}:00", "setpoint": 20} for h in range(1, 7)]})
         assert not msg["success"]
     assert {(t, next(iter(p))) for t, p in published} == {
-        ("zigbee2mqtt/Sonoff valve 2/set", "weekly_schedule_monday"), ("zigbee2mqtt/Sonoff valve 2/set", "weekly_schedule_sunday")}
+        ("zigbee2mqtt/Sonoff valve 2/set", f"weekly_schedule_{day}") for day in ("monday", "friday", "sunday")}
     assert dict(set_modes[-1].data) == {"entity_id": trvzb2, "hvac_mode": "auto"}
 
     msg = await ws(65, type="hive_local/rooms/mode", room_id=room_id, mode="manual")

@@ -2,8 +2,10 @@
 
 Zigbee2MQTT takes each day as `weekly_schedule_<day>` text, "00:00/16 06:30/21 22:00/12":
 at most 6 changes, the first at 00:00, 4-35 °C in 0.5 °C steps (zigbee-herdsman-converters
-sonoff.ts `weeklySchedule`, checked 2026-12-18). It can't be read back on request, so Hive
-Local only pushes it; the valve follows it in its own "auto" mode.
+sonoff.ts `weeklySchedule`, checked 2026-12-18). It can't be asked for on request, but
+Zigbee2MQTT keeps each day it last set or the valve reported, as the valve's
+`text.<…>_weekly_schedule_<day>` entities in Home Assistant, which is what Hive Local reads.
+The valve follows it in its own "auto" mode.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from .schedule import DAYS
+from .trv import parse_z2m_day
 
 MAX_CHANGES = 6
 TEMPERATURE_MIN = 4.0
@@ -44,6 +47,20 @@ def payloads(days: dict[str, Day], week: dict[str, Day]) -> list[dict[str, str]]
             overnight = float(before[-1]["setpoint"]) if before else None
             out.append({f"weekly_schedule_{day}": day_text(slots, overnight)})
     return out
+
+
+def read_week(texts: dict[str, str | None]) -> dict[str, Day]:
+    """The week from Zigbee2MQTT's day texts. A midnight change that only carries on from the
+    evening before (as day_text adds) is left out, so a day reads as it was written."""
+    parsed = {day: slots for day in DAYS if (slots := parse_z2m_day(texts.get(day)))}
+    week = {}
+    for index, day in enumerate(DAYS):
+        if (slots := parsed.get(day)) is None:
+            continue
+        before = parsed.get(DAYS[index - 1])
+        carried = before and slots[0]["time"] == MIDNIGHT and slots[0]["setpoint"] == before[-1]["setpoint"]
+        week[day] = slots[1:] if carried and len(slots) > 1 else slots
+    return week
 
 
 def _temperature(value: float) -> float:
