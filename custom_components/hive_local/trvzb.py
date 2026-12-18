@@ -15,6 +15,7 @@ from typing import Any
 
 from .schedule import DAYS, minutes_to_hhmm, tidy_transitions, valid_minutes
 from .trv import VALVE_MAX, VALVE_MIN
+from .zcl import DAY_BITS, SEQ_MODE_COOL, SEQ_MODE_HEAT, TEMP_INVALID
 
 MAX_CHANGES = 6
 TEMPERATURE_MIN = 4.0
@@ -77,7 +78,7 @@ def unwritten(parsed: dict[str, Day], known: dict[str, Day] | None = None) -> di
     temperature stays if `known` has it as the day's first change."""
     week = {}
     for index, day in enumerate(DAYS):
-        if (slots := parsed.get(day)) is None:
+        if not (slots := parsed.get(day)):
             continue
         before = parsed.get(DAYS[index - 1]) or (known or {}).get(DAYS[index - 1])
         # A midnight change the room's last known week has on purpose (its own first change) stays.
@@ -88,6 +89,20 @@ def unwritten(parsed: dict[str, Day], known: dict[str, Day] | None = None) -> di
         carried = not meant and slots[0]["time"] == MIDNIGHT and slots[0]["setpoint"] == overnight
         week[day] = slots[1:] if carried and len(slots) > 1 else slots
     return week
+
+
+def zcl_reply(days: int, mode: int, values: list[int]) -> dict[str, Day]:
+    """One get_weekly_schedule_response from a TRVZB on ZHA, as {day: changes}: every change kept
+    (the first at a repeated time), held to the 5-32 °C a room's valves are set to."""
+    if not mode & SEQ_MODE_HEAT:
+        return {}
+    step = 3 if mode & SEQ_MODE_COOL else 2
+    slots = tidy_transitions([
+        {"time": minutes_to_hhmm(values[i]), "setpoint": min(VALVE_MAX, max(VALVE_MIN, values[i + 1] / 100))}
+        for i in range(0, len(values) - step + 1, step)
+        if values[i + 1] != TEMP_INVALID and valid_minutes(values[i])
+    ])
+    return {day: list(slots) for day in DAYS if days & DAY_BITS[day]} if slots else {}
 
 
 def _parse_day(text: str | None) -> Day | None:

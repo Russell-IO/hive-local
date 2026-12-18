@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import VALVE_READ_TIMEOUT, VALVE_WAKE_WAIT
 from ..trv import VALVE_ENDPOINT, clamp_schedule, clock_offset, clock_ok, time_attributes
-from ..trvzb import fit, unwritten
+from ..trvzb import fit, unwritten, zcl_reply
 from .base import Schedule
 from .zha import read_weekly_schedule, send_when_awake, write_weekly_schedule
 
@@ -31,6 +31,8 @@ _LOGGER = logging.getLogger(__name__)
 
 TIME_ATTRS = ("time", "time_status", "time_zone", "dst_start", "dst_end", "dst_shift", "local_time")
 SCHEDULE_MODE = "programing_oper_mode"  # zigpy's spelling; bit 0 = follow the weekly schedule
+SYSTEM_MODE_AUTO = 0x01  # Thermostat system_mode: a Sonoff TRVZB follows its weekly schedule
+SYSTEM_MODE_HEAT = 0x04
 
 
 def find_valve(hass: HomeAssistant, device_id: str) -> tuple[Cluster, Cluster | None]:
@@ -144,8 +146,9 @@ class ZHAValve:
 
 class ZHASonoffValve(ZHAValve):
     """A Sonoff TRVZB on ZHA (#62): the same ZCL weekly schedule commands, its days in the TRVZB's
-    own form (trvzb.py: starting at midnight), and its own auto as the room's Schedule. Its clock
-    is the coordinator's business, as on Zigbee2MQTT."""
+    own form (trvzb.py: starting at midnight), and its own auto (Thermostat system_mode) as the
+    room's Schedule: written straight to the valve, as ZHA shows auto as heat_cool. Its clock is
+    the coordinator's business, as on Zigbee2MQTT."""
 
     def __init__(self, hass: HomeAssistant, device_id: str, entity_id: str, week: Schedule) -> None:
         super().__init__(hass, device_id, entity_id)
@@ -153,7 +156,13 @@ class ZHASonoffValve(ZHAValve):
         self.week = week  # the room's last known week, for what a day carries on from
 
     async def async_read(self) -> Schedule:
-        return unwritten(await super().async_read(), self.week)
+        thermostat, _time = self._clusters()
+        _days, raw = await read_weekly_schedule(thermostat, VALVE_READ_TIMEOUT, wake_wait=VALVE_WAKE_WAIT, label=self.label)
+        _LOGGER.debug("%s weekly schedule: %s", self.label, raw)
+        read: Schedule = {}
+        for reply in raw:  # parsed again, keeping a change above 32 °C (the TRVZB takes up to 35)
+            read |= zcl_reply(reply["day_of_week_for_sequence"], reply["mode_for_sequence"], reply["values"])
+        return unwritten(read, self.week)
 
     async def async_write(self, schedule: Schedule) -> int:
         try:
@@ -167,11 +176,20 @@ class ZHASonoffValve(ZHAValve):
         return {"offset": None, "ok": True, "set": False, "managed": "zha"}
 
     async def async_schedule_mode(self) -> bool | None:
-        state = self.hass.states.get(self.entity_id)
-        return state.state == "auto" if state else None
+        thermostat, _time = self._clusters()
+        try:
+            values, _failed = await self._send(thermostat.read_attributes, ["system_mode"], allow_cache=False)
+        except (TimeoutError, ZigbeeException):
+            return None
+        value = _plain(values).get("system_mode")
+        return None if value is None else int(value) == SYSTEM_MODE_AUTO
 
     async def async_set_schedule_mode(self, enabled: bool) -> None:
-        await self.hass.services.async_call(
-            "climate", "set_hvac_mode", {"entity_id": self.entity_id, "hvac_mode": "auto" if enabled else "heat"},
-            blocking=True,
-        )
+        thermostat, _time = self._clusters()
+        mode = SYSTEM_MODE_AUTO if enabled else SYSTEM_MODE_HEAT
+        try:
+            result = await self._send(thermostat.write_attributes, {"system_mode": mode})
+        except (TimeoutError, ZigbeeException) as err:
+            raise HomeAssistantError(f"It didn't respond: {err}") from err
+        if failed := [r for r in result[0] if r.status != Status.SUCCESS]:
+            raise HomeAssistantError(f"It refused: {failed}")

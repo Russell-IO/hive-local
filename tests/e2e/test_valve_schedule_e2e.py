@@ -32,7 +32,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed
 
 from custom_components.hive_local.transports import zha_valve
 from custom_components.hive_local.trv import time_attributes, zcl_time
@@ -493,9 +493,9 @@ async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_clien
         config_entry=other).entity_id
     hass.states.async_set(trvzb, "heat", {"friendly_name": "Sonoff valve", "current_temperature": 19, "temperature": 20})
     valve.device_id = device.id
+    valve.thermostat_attrs = {"system_mode": 0x04}  # heat
     hass_storage["hive_local.rooms"] = {"version": 1, "key": "hive_local.rooms", "data": {"rooms": [
         {"id": "lounge", "name": "Lounge", "valves": [trvzb], "sensor": None, "receiver": "receiver"}]}}
-    set_modes = async_mock_service(hass, "climate", "set_hvac_mode")
     assert await async_setup_component(hass, "hive_local", {})
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
@@ -508,6 +508,7 @@ async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_clien
     assert msg["result"]["schedule"] == {day: DAY_READ for day in WEEK}
     [info] = msg["result"]["valves"]
     assert info["transport"] == "zha" and info["pushed_only"] is False and info["days"] == 7
+    assert info["schedule_mode"] is False  # on heat
     assert msg["result"]["limits"]["max_transitions"] == 5
 
     # Monday from midnight (Sunday ends at 17°), and Tuesday again, whose night now starts at 5°.
@@ -522,9 +523,9 @@ async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_clien
         (0x04, 5, [0, 500, *DAY[:8]]),
     ]
 
-    # The room's Schedule is the TRVZB's own auto (not the Ally's programming mode).
+    # The room's Schedule is the TRVZB's own auto, written to its system_mode (ZHA shows auto as
+    # heat_cool, so not through the climate entity; nor the Ally's programming mode).
     await client.send_json({"id": 3, "type": "hive_local/rooms/mode", "room_id": "lounge", "mode": "schedule"})
     msg = await client.receive_json()
     assert msg["success"] and msg["result"] == {"failed": []}
-    assert [dict(c.data) for c in set_modes] == [{"entity_id": trvzb, "hvac_mode": "auto"}]
-    assert valve.thermostat_writes == [] and valve.time_writes == []
+    assert valve.thermostat_writes == [{"system_mode": 0x01}] and valve.time_writes == []

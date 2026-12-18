@@ -214,6 +214,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
                           current=18, target=21, battery=90, identifiers={("zha", "0c:ef:f6:ff:fe:65:43:21")})
     hive = add_valve(hass, zha, "hall_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
                      current=19, target=20, battery=80)
+    # A TRVZB from some other integration: not offered (its schedule can't reach it).
+    add_valve(hass, zha, "trv_elsewhere", model="TRVZB", manufacturer="SONOFF", area_id=None,
+              current=18, target=21, battery=90)
     entities = er.async_get(hass)
     # The Hive valve's external room sensor number (ZHA's Danfoss Ally entity, °C).
     hive_number = entities.async_get_or_create(

@@ -105,3 +105,13 @@ def test_read_week_drops_the_midnight_change_added_without_an_evening_before():
     # So when Sunday is written, Monday's night carries on from Sunday's evening.
     sunday = [slot("07:00", 20.0), slot("22:00", 17.0)]
     assert z.payloads({"sunday": sunday}, week | {"sunday": sunday})[0] == {"weekly_schedule_monday": "00:00/17 06:00/21 22:00/12"}
+
+
+def test_zcl_reply_keeps_every_change_within_what_rooms_set():
+    # ZHA's get_weekly_schedule_response for Monday (bit 0x02), heat: 35° is kept, held to 32°.
+    assert z.zcl_reply(0x02, 0x01, [0, 1700, 420, 3500, 1320, 1800]) == {
+        "monday": [slot("00:00", 17.0), slot("07:00", 32.0), slot("22:00", 18.0)]}
+
+
+def test_unwritten_skips_an_empty_day():
+    assert z.unwritten({"monday": [], "tuesday": [slot("07:00", 20.0)]}) == {"tuesday": [slot("07:00", 20.0)]}

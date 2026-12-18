@@ -25,6 +25,7 @@ from homeassistant.helpers.storage import Store
 
 from . import valve_sensor
 from .const import DOMAIN
+from .trv import valve_address
 from .window import WINDOW_CLASSES
 from .rooms import (
     SONOFF_TRVZB,
@@ -116,7 +117,10 @@ class RoomManager:
         device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
         if device is None:
             return None
-        return valve_kind(device.model, device.model_id)
+        kind = valve_kind(device.model, device.model_id)
+        if kind == SONOFF_TRVZB and valve_address(device.identifiers) is None:
+            return None  # only on ZHA or Zigbee2MQTT, where its schedule can reach it
+        return kind
 
     def supports(self, entity_id: str, capability: str) -> bool:
         """Whether a valve can do one of rooms' capabilities (SCHEDULE, ROOM_SENSOR, CLOCK).
