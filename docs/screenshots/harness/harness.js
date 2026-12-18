@@ -184,8 +184,8 @@ if (TWO)
     heating_valves: [], unavailable: [], lowest_battery: 52, battery_low: false,
   }));
 if (HOLIDAY === "open") ROOMS.forEach((r) => Object.assign(r, { away: true, mode: "off", frost: 12, heating: false }));
-// ?trvzb=1: the Bedroom's valve is a Sonoff TRVZB on Zigbee2MQTT (#62): no schedule of its own,
-// and it can't use the room sensor, so the room has no Schedule tab, pre-heat or sensor toggle.
+// ?trvzb=1: the Bedroom's valve is a Sonoff TRVZB on Zigbee2MQTT (#62): it takes the room's schedule
+// but can't use the room sensor, so the editor has no sensor toggle and the valve heats to its own reading.
 const TRVZB = params.get("trvzb") === "1";
 if (TRVZB) {
   const bedroom = ROOMS.find((r) => r.name === "Bedroom");

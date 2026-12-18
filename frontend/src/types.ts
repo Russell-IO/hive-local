@@ -189,7 +189,7 @@ export interface Room {
   frost?: number;
   /** A schedule is known to be on its valves (read or written here, or it's on Schedule). */
   has_schedule?: boolean;
-  /** What every valve in the room can do (a Sonoff TRVZB keeps no schedule, #62). */
+  /** What every valve in the room can do (a Sonoff TRVZB can't take the room sensor, #62). */
   capabilities?: ValveCapability[];
   /** Warming the room up early for its valves' schedule (opt-in). */
   preheat?: PreheatInfo | null;
