@@ -175,6 +175,18 @@ class ZHASonoffValve(ZHAValve):
     async def async_clock(self, *, fix: bool) -> dict[str, Any]:
         return {"offset": None, "ok": True, "set": False, "managed": "zha"}
 
+    async def async_set_setpoint(self, temperature: float, *, heat: bool) -> None:
+        """Hold temperature: written to the valve, as ZHA shows its auto as heat_cool and ignores
+        a plain temperature there. With heat, it leaves its own schedule for heat as well."""
+        thermostat, _time = self._clusters()
+        attrs = ({"system_mode": SYSTEM_MODE_HEAT} if heat else {}) | {"occupied_heating_setpoint": round(temperature * 100)}
+        try:
+            result = await self._send(thermostat.write_attributes, attrs)
+        except (TimeoutError, ZigbeeException) as err:
+            raise HomeAssistantError(f"It didn't respond: {err}") from err
+        if failed := [r for r in result[0] if r.status != Status.SUCCESS]:
+            raise HomeAssistantError(f"It refused: {failed}")
+
     async def async_schedule_mode(self) -> bool | None:
         thermostat, _time = self._clusters()
         try:

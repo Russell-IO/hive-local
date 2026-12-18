@@ -130,18 +130,35 @@ class RoomManager:
         kind = self.valve_kind(entity_id)
         return kind is None or capability in valve_capabilities(kind)
 
-    def setpoint(self, entity_id: str, temperature: float) -> dict[str, Any]:
-        """climate.set_temperature's data to set a valve to temperature.
+    async def async_set_valve(self, entity_id: str, temperature: float) -> None:
+        """Set one valve to temperature (room target, boost, pre-heat, open-window hold). Raises
+        HomeAssistantError.
 
         A Sonoff TRVZB has its own off and auto (its schedule, #62) as well as heat. Off the
         room's Schedule a setpoint means heat, or it could stay off or follow its schedule
-        instead; on Schedule it's left on auto, holding the setpoint until its next change.
+        instead; on Schedule it's left on auto, holding the setpoint until its next change. On
+        ZHA its auto shows as heat_cool, where a plain temperature does nothing, so the setpoint
+        is written to the valve itself (occupied_heating_setpoint).
         """
-        data: dict[str, Any] = {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}
         on_schedule = any(entity_id in r["valves"] and r.get("mode") == ROOM_SCHEDULE for r in self.rooms)
-        if self.valve_kind(entity_id) == SONOFF_TRVZB and not on_schedule:
+        trvzb = self.valve_kind(entity_id) == SONOFF_TRVZB
+        if trvzb and self._transport(entity_id) == "zha":
+            from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
+
+            link = await valve_schedule.async_link(self.hass, entity_id)
+            await link.async_set_setpoint(temperature, heat=not on_schedule)
+            return
+        data: dict[str, Any] = {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}
+        if trvzb and not on_schedule:
             data["hvac_mode"] = "heat"
-        return data
+        await self.hass.services.async_call("climate", "set_temperature", data, blocking=True)
+
+    def _transport(self, entity_id: str) -> str | None:
+        """"zha" or "z2m" for a valve's device, or None."""
+        entry = er.async_get(self.hass).async_get(entity_id)
+        device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
+        address = valve_address(device.identifiers) if device else None
+        return address[0] if address else None
 
     def capabilities(self, room_id: str) -> set[str]:
         """What every valve in the room can do."""
@@ -360,7 +377,14 @@ class RoomManager:
         if trvzbs := [v for v in joined if self.valve_kind(v) == SONOFF_TRVZB]:
             from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
 
-            if failed := await valve_schedule.async_join(self.hass, self, room["id"], trvzbs):
+            if not (failed := await valve_schedule.async_join(self.hass, self, room["id"], trvzbs)):
+                if room.get("mode") == ROOM_OFF:
+                    # Off (or Away): it holds frost protection like the room's other valves, and
+                    # its own target comes back when the room is turned on.
+                    room.setdefault("off_targets", {}).update({v: self._target(v) for v in trvzbs})
+                    await self._async_set_valves(trvzbs, self.frost(room["id"]))
+                    await self._async_save()
+            elif failed:
                 if before is None:
                     self.rooms.remove(room)
                 else:
@@ -483,12 +507,7 @@ class RoomManager:
         failed = []
         for entity_id in valves:
             try:
-                await self.hass.services.async_call(
-                    "climate",
-                    "set_temperature",
-                    self.setpoint(entity_id, temperature),
-                    blocking=True,
-                )
+                await self.async_set_valve(entity_id, temperature)
             except HomeAssistantError:
                 failed.append(entity_id)
         return failed

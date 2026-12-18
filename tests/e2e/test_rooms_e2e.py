@@ -381,6 +381,28 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert msg["success"], msg
     assert dict(set_modes[-1].data) == {"entity_id": trvzb3, "hvac_mode": "heat"}
 
+    # Joining a room that's Off (or Away), it holds frost protection, and its own target comes
+    # back when the room is turned on.
+    msg = await ws(70, type="hive_local/rooms/mode", room_id=room_id, mode="off")
+    assert msg["success"], msg
+    trvzb4 = add_valve(hass, z2m, "sonoff_valve_4", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                       manufacturer="SONOFF", area_id=None, current=18, target=22, battery=90,
+                       identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe444444")})
+    with (
+        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 4"),
+        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+    ):
+        msg = await ws(71, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[*rooms._room(room_id)["valves"], trvzb4])
+    assert msg["success"], msg
+    assert dict(set_temperatures[-1].data) == {"entity_id": trvzb4, "temperature": 12.0, "hvac_mode": "heat"}
+    assert rooms._room(room_id)["off_targets"][trvzb4] == 22
+    msg = await ws(72, type="hive_local/rooms/mode", room_id=room_id, mode="manual")
+    assert msg["success"], msg
+    assert {"entity_id": trvzb4, "temperature": 22, "hvac_mode": "heat"} in [dict(c.data) for c in set_temperatures[-4:]]
+    msg = await ws(73, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2, trvzb3])
+    assert msg["success"], msg
+
     # With a Hive valve as well, the Hive valve still gets the room sensor; the TRVZB doesn't.
     msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive], sensor=sensor)
     assert msg["success"], msg

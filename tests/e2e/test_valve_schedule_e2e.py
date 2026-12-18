@@ -529,3 +529,17 @@ async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_clien
     msg = await client.receive_json()
     assert msg["success"] and msg["result"] == {"failed": []}
     assert valve.thermostat_writes == [{"system_mode": 0x01}] and valve.time_writes == []
+
+    # On Schedule ZHA shows it as heat_cool, where a plain temperature does nothing: a room target
+    # is written to its occupied_heating_setpoint, leaving it on auto.
+    await client.send_json({"id": 4, "type": "hive_local/rooms/set_target", "room_id": "lounge", "temperature": 19.5})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["failed"] == []
+    assert valve.thermostat_writes[-1] == {"occupied_heating_setpoint": 1950}
+    # Off the Schedule, heat with it.
+    await client.send_json({"id": 5, "type": "hive_local/rooms/mode", "room_id": "lounge", "mode": "manual"})
+    assert (await client.receive_json())["success"]
+    await client.send_json({"id": 6, "type": "hive_local/rooms/set_target", "room_id": "lounge", "temperature": 21})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["failed"] == []
+    assert valve.thermostat_writes[-1] == {"system_mode": 0x04, "occupied_heating_setpoint": 2100}
