@@ -287,7 +287,8 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
         # What Zigbee2MQTT keeps of its schedule (the valve's text entities) is what a read shows.
         text = entities.async_get_or_create(
             "text", "zigbee_b", "0x0ceff6fffe123456_weekly_schedule_friday_zigbee2mqtt",
-            device_id=entities.async_get(trvzb).device_id, suggested_object_id="sonoff_valve_weekly_schedule_friday",
+            # Renamed in HA: found by its unique id.
+            device_id=entities.async_get(trvzb).device_id, suggested_object_id="friday_heating",
             config_entry=z2m).entity_id
         hass.states.async_set(text, "00:00/16 07:00/19 10:00/16 10:00/16 17:00/19 23:00/16")
         msg = await ws(49, type="hive_local/rooms/schedule/get", room_id=room_id)
@@ -339,6 +340,17 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     msg = await ws(65, type="hive_local/rooms/mode", room_id=room_id, mode="manual")
     assert msg["success"]
     assert {(c.data["entity_id"], c.data["hvac_mode"]) for c in set_modes[-2:]} == {(trvzb, "heat"), (trvzb2, "heat")}
+
+    # A room whose schedule has a day a TRVZB can't take (6 changes, then its midnight one) is
+    # refused another TRVZB, rather than leave it without the room's schedule.
+    hass.data["hive_local_schedule_library"].seen(
+        f"room/{room_id}", {"thursday": [{"time": f"{h:02d}:00", "setpoint": 20.0} for h in range(6, 12)]}, "write")
+    trvzb3 = add_valve(hass, z2m, "sonoff_valve_3", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                       manufacturer="SONOFF", area_id=None, current=18, target=21, battery=90,
+                       identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe999999")})
+    msg = await ws(66, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2, trvzb3])
+    assert not msg["success"] and "6 changes" in msg["error"]["message"]
+    assert trvzb3 not in rooms._room(room_id)["valves"]
 
     # With a Hive valve as well, the Hive valve still gets the room sensor; the TRVZB doesn't.
     msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive], sensor=sensor)

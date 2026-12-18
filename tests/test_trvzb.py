@@ -70,3 +70,16 @@ def test_read_week_from_zigbee2mqtts_text():
     assert "wednesday" not in week
     # Round trip: what's read writes back as the same text.
     assert z.payloads({"monday": week["monday"]}, week) == [{"weekly_schedule_monday": "00:00/16 07:00/19 10:00/16 17:00/19 23:00/16"}]
+
+
+def test_read_week_keeps_every_change_within_what_rooms_set():
+    # The TRVZB takes 4-35 °C; a room's valves 5-32: every change is kept, held to that range.
+    week = z.read_week({"monday": "00:00/16 06:30/35 22:00/4"})
+    assert week["monday"] == [slot("00:00", 16.0), slot("06:30", 32.0), slot("22:00", 5.0)]
+
+
+def test_read_week_takes_a_missing_evening_before_from_what_was_known():
+    known = {"sunday": [slot("07:00", 21.0), slot("22:00", 14.0)]}
+    # Sunday's text is gone for now: Monday's midnight still carries on from the 14° known.
+    week = z.read_week({"monday": "00:00/14 06:30/20"}, known)
+    assert week["monday"] == [slot("06:30", 20.0)]

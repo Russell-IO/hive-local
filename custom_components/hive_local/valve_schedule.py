@@ -166,10 +166,13 @@ class TRVZBValve:
     async def async_read(self) -> Schedule:
         texts = {}
         for entry in er.async_entries_for_device(er.async_get(self.hass), self.device_id):
-            day = next((d for d in DAYS if entry.domain == "text" and entry.entity_id.endswith(f"weekly_schedule_{d}")), None)
+            # By unique id (Zigbee2MQTT's "<ieee>_weekly_schedule_<day>_zigbee2mqtt"), which a
+            # rename doesn't change; the entity id as well, in case.
+            names = f"{entry.unique_id or ''} {entry.entity_id}"
+            day = next((d for d in DAYS if entry.domain == "text" and f"weekly_schedule_{d}" in names), None)
             if day and (state := self.hass.states.get(entry.entity_id)):
                 texts[day] = state.state
-        week = trvzb_read_week(texts)
+        week = trvzb_read_week(texts, self.week)
         self.pushed_only = not week
         return week
 
@@ -237,10 +240,10 @@ def _name(hass: HomeAssistant, entity_id: str) -> str:
     return state.name if state else entity_id
 
 
-async def _read_one(hass: HomeAssistant, entity_id: str) -> tuple[dict[str, Any], Schedule]:
+async def _read_one(hass: HomeAssistant, entity_id: str, week: Schedule) -> tuple[dict[str, Any], Schedule]:
     out: dict[str, Any] = {"entity_id": entity_id, "name": _name(hass, entity_id), "transport": None}
     try:
-        link = await async_link(hass, entity_id)
+        link = await async_link(hass, entity_id, week)
         out["transport"] = link.transport
         schedule = await link.async_read()
         out["pushed_only"] = getattr(link, "pushed_only", False)
@@ -258,7 +261,8 @@ async def _read_one(hass: HomeAssistant, entity_id: str) -> tuple[dict[str, Any]
 async def async_read_room(hass: HomeAssistant, rooms: RoomManager, room_id: str) -> dict[str, Any]:
     """Read every valve in the room. The schedule is the first valve's (see combine_reads)."""
     room = rooms._room(room_id)  # noqa: SLF001
-    results = await asyncio.gather(*(_read_one(hass, v) for v in room["valves"]))
+    week = _last_week(hass, room_id)
+    results = await asyncio.gather(*(_read_one(hass, v, week) for v in room["valves"]))
     valves = [info for info, _ in results]
     schedule, differs = combine_reads([s for _, s in results if s])
     return {
@@ -327,6 +331,16 @@ async def async_write_room(
         "valves": valves,
         "failed": failed,
     }
+
+
+def check_join(hass: HomeAssistant, room_id: str) -> None:
+    """Refuse (before a Sonoff TRVZB joins) a room whose schedule has a day it can't take: its
+    day starts with a change at midnight, so 6 changes after it won't fit."""
+    week = _last_week(hass, room_id)
+    try:
+        trvzb_payloads(week, week)
+    except ValueError as err:
+        raise HomeAssistantError(f"{err}: take a change out of the room's schedule first") from err
 
 
 async def async_join(hass: HomeAssistant, rooms: RoomManager, room_id: str, valves: list[str]) -> list[str]:

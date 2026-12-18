@@ -13415,7 +13415,7 @@ function Jt({ getHass: e, room: t, onClose: n, page: r }) {
 		t.id,
 		t.mode
 	]), f = [];
-	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? i.some((e) => !e.pushed_only) && f.push(`Zigbee2MQTT has no copy of ${e.name}'s schedule, so this shows the other valves'. Saving sends it the days you save.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
+	for (let e of i) e.error ? f.push(`${e.name} didn't answer: ${e.error}`) : e.pushed_only ? i.some((e) => !e.pushed_only) && f.push(`Zigbee2MQTT has no copy of ${e.name}'s schedule. Saving sends it the days you save.`) : e.complete || f.push(`${e.name} sent ${e.days} of 7 days.`), e.clock && !e.clock.ok && !e.error && f.push(`${e.name}: ${qt(e.clock.offset)}. It's set automatically, or when you save.`);
 	let h = t.mode === "schedule" ? i.filter((e) => e.schedule_mode === !1) : [];
 	h.length && f.push(`${h.map((e) => e.name).join(", ")} ${h.length === 1 ? "isn't" : "aren't"} following the schedule yet: choose Manual and then Schedule again on the Control tab.`), o.length && i.length > 1 && f.push(`The valves have different times on ${o.map(Kt).join(", ")}. This shows ${i.find((e) => e.days)?.name ?? "the first valve"}'s; saving a day writes it to them all.`);
 	let g = /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [

@@ -10,15 +10,17 @@ The valve follows it in its own "auto" mode.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-from .schedule import DAYS
-from .trv import parse_z2m_day
+from .schedule import DAYS, minutes_to_hhmm, tidy_transitions, valid_minutes
+from .trv import VALVE_MAX, VALVE_MIN
 
 MAX_CHANGES = 6
 TEMPERATURE_MIN = 4.0
 TEMPERATURE_MAX = 35.0
 MIDNIGHT = "00:00"
+_CHANGE = re.compile(r"^(\d{1,2}):(\d{2})/(\d+(?:\.\d+)?)$")
 
 Day = list[dict[str, Any]]
 
@@ -49,18 +51,32 @@ def payloads(days: dict[str, Day], week: dict[str, Day]) -> list[dict[str, str]]
     return out
 
 
-def read_week(texts: dict[str, str | None]) -> dict[str, Day]:
+def read_week(texts: dict[str, str | None], known: dict[str, Day] | None = None) -> dict[str, Day]:
     """The week from Zigbee2MQTT's day texts. A midnight change that only carries on from the
-    evening before (as day_text adds) is left out, so a day reads as it was written."""
-    parsed = {day: slots for day in DAYS if (slots := parse_z2m_day(texts.get(day)))}
+    evening before (as day_text adds) is left out, so a day reads as it was written; a day whose
+    evening before isn't in `texts` takes it from `known` (the room's last known week). A midnight
+    change written on purpose at that same temperature goes too: it holds the same either way."""
+    parsed = {day: slots for day in DAYS if (slots := _parse_day(texts.get(day)))}
     week = {}
     for index, day in enumerate(DAYS):
         if (slots := parsed.get(day)) is None:
             continue
-        before = parsed.get(DAYS[index - 1])
+        before = parsed.get(DAYS[index - 1]) or (known or {}).get(DAYS[index - 1])
         carried = before and slots[0]["time"] == MIDNIGHT and slots[0]["setpoint"] == before[-1]["setpoint"]
         week[day] = slots[1:] if carried and len(slots) > 1 else slots
     return week
+
+
+def _parse_day(text: str | None) -> Day | None:
+    """One day's text, every change kept (the first at a repeated time), each held to the 5-32 °C
+    a room's valves are set to (the TRVZB itself takes 4-35)."""
+    slots: Day = []
+    for token in (text or "").split():
+        match = _CHANGE.match(token)
+        if not match or not valid_minutes(minutes := int(match[1]) * 60 + int(match[2])):
+            continue
+        slots.append({"time": minutes_to_hhmm(minutes), "setpoint": min(VALVE_MAX, max(VALVE_MIN, float(match[3])))})
+    return tidy_transitions(slots) or None
 
 
 def _temperature(value: float) -> float:

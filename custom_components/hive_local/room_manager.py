@@ -337,6 +337,13 @@ class RoomManager:
         else:
             existing = self._room(room_id)
             joined = [v for v in room["valves"] if v not in existing["valves"]]
+            if any(self.valve_kind(v) == SONOFF_TRVZB for v in joined):
+                from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
+
+                try:
+                    valve_schedule.check_join(self.hass, room_id)
+                except HomeAssistantError as err:
+                    raise RoomError(str(err)) from err
             existing.update(room)
             room = existing
         await self._async_save()

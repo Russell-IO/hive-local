@@ -131,7 +131,7 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
     if (v.error) notes.push(`${v.name} didn't answer: ${v.error}`);
     else if (v.pushed_only) {
       // With other valves this shows theirs; alone, the status line says it's the last one sent.
-      if (valves.some((o) => !o.pushed_only)) notes.push(`Zigbee2MQTT has no copy of ${v.name}'s schedule, so this shows the other valves'. Saving sends it the days you save.`);
+      if (valves.some((o) => !o.pushed_only)) notes.push(`Zigbee2MQTT has no copy of ${v.name}'s schedule. Saving sends it the days you save.`);
     }
     else if (!v.complete) notes.push(`${v.name} sent ${v.days} of 7 days.`);
     if (v.clock && !v.clock.ok && !v.error) notes.push(`${v.name}: ${clockText(v.clock.offset)}. It's set automatically, or when you save.`);
