@@ -121,8 +121,8 @@ function RoomsStep({ getHass }: { getHass: () => Hass }) {
   return (
     <>
       <p className="muted">
-        A room groups its Hive radiator valves, so you can set, boost and schedule them together. Give a room a temperature sensor
-        and the valves heat to its reading instead of their own, taken beside the radiator.
+        A room groups its radiator valves, so you can set, boost and (with Hive valves) schedule them together. Give a room a
+        temperature sensor and its Hive valves heat to its reading instead of their own, taken beside the radiator.
       </p>
       {error && <div className="status error">{error}</div>}
       <div className="settings-group">
@@ -130,7 +130,7 @@ function RoomsStep({ getHass }: { getHass: () => Hass }) {
           <span className="device-icon"><Icon name="home-thermometer-outline" /></span>
           <div className="settings-text">
             <span>
-              {waiting == null ? "Looking for your valves…" : waiting ? `${waiting} ${waiting === 1 ? "area has" : "areas have"} Hive valves that aren't in a room yet` : made ? "Every Hive valve with an area is in a room" : "No Hive radiator valves found"}
+              {waiting == null ? "Looking for your valves…" : waiting ? `${waiting} ${waiting === 1 ? "area has" : "areas have"} valves that aren't in a room yet` : made ? "Every valve with an area is in a room" : "No radiator valves found"}
             </span>
             <span className="muted small">
               {made ? `${made} ${made === 1 ? "room" : "rooms"} so far. ` : ""}

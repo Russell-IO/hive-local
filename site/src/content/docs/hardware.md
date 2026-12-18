@@ -25,6 +25,8 @@ On ZHA, a Hive thermostat can stop reporting often enough for the receiver, whic
 
 The Hive radiator valve (UK7004240, a rebadged Danfoss Ally) works with [Rooms](/docs/rooms/). ZHA lists it as Danfoss TRV001 or TRV003.
 
+The **Sonoff TRVZB** works with rooms too, on Zigbee2MQTT only. It does everything that goes through the valve's own climate entity: the room's target, boost, Off, battery and **Rooms call for heat**. It doesn't yet keep a schedule of its own or heat to the room sensor's reading, so a room with a TRVZB in it has no Schedule tab or pre-heat, and the TRVZB uses its own sensor (Hive valves in the same room still use the room sensor).
+
 ## Zigbee2MQTT or ZHA
 
 Both are supported, and everything works the same way on either.

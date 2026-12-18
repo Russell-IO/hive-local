@@ -5,7 +5,7 @@ import { CHANNEL_LABEL, errorText, type Channel, type Device, type Hass, type Li
 const LOW_BATTERY = 20;
 const REFRESH_MS = 60_000;
 
-/** The hardware: receivers (each channel opens its page) and every Hive radiator valve. */
+/** The hardware: receivers (each channel opens its page) and every radiator valve rooms can use. */
 export function Devices({
   getHass,
   devices,
@@ -47,7 +47,7 @@ export function Devices({
         {valves?.map((v) => <ValveCard key={v.entity_id} valve={v} />)}
       </div>
       {valves && !valves.length && (
-        <p className="muted">No Hive radiator valves yet. Pair them with ZHA or Zigbee2MQTT and they'll show up here.</p>
+        <p className="muted">No radiator valves yet. Pair them with ZHA or Zigbee2MQTT and they'll show up here.</p>
       )}
       {several && <p className="muted small">Each receiver is a heating zone.</p>}
 
@@ -109,7 +109,7 @@ function ReceiverCard({ device: d, status, onOpen }: { device: Device; status: S
   );
 }
 
-/** A Hive radiator valve: where it is, its battery, and whether it's responding. */
+/** A radiator valve: where it is, its battery, and whether it's responding. */
 function ValveCard({ valve: v }: { valve: ValveInfo }) {
   const battery = v.battery != null && !Number.isNaN(Number(v.battery)) ? Number(v.battery) : null;
   const low = battery != null && battery < LOW_BATTERY;
@@ -119,7 +119,7 @@ function ValveCard({ valve: v }: { valve: ValveInfo }) {
         <span className="device-icon"><Icon name="thermostat" /></span>
         <div className="device-name">
           <span>{v.name}</span>
-          <span className="muted small">Hive radiator valve</span>
+          <span className="muted small">{v.kind === "sonoff_trvzb" ? "Sonoff TRVZB radiator valve" : "Hive radiator valve"}</span>
         </div>
         <Online online={v.available} />
       </div>

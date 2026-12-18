@@ -9,6 +9,7 @@ use their Home Assistant entities, so the valves are registry entries and states
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -17,6 +18,8 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from custom_components.hive_local import valve_schedule
+from custom_components.hive_local.rooms import RoomError
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -29,11 +32,12 @@ OTHER = "climate.other_valve"
 BEDROOM_SENSOR = "sensor.bedroom_temperature"
 
 
-def add_valve(hass, entry, object_id, *, model, model_id=None, manufacturer, area_id, current, target, battery, action="idle", identify=False):
+def add_valve(hass, entry, object_id, *, model, model_id=None, manufacturer, area_id, current, target, battery,
+              action="idle", identify=False, identifiers=None):
     devices = dr.async_get(hass)
     device = devices.async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(entry.domain, object_id)},
+        identifiers=identifiers or {(entry.domain, object_id)},
         manufacturer=manufacturer,
         model=model,
         model_id=model_id,
@@ -190,6 +194,164 @@ async def test_rooms(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
     stored = hass_storage["hive_local.rooms"]["data"]["rooms"]
     assert [r["name"] for r in stored] == ["Lounge"]
     assert stored[0]["sensor"] == BEDROOM_SENSOR
+
+
+async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplog) -> None:
+    """#62: a Sonoff TRVZB on Zigbee2MQTT goes in a room and takes the room's target; the
+    Hive-only parts (its own schedule, the room sensor on the valve) leave it alone."""
+    receiver = MockConfigEntry(domain="hive_local", title="Receiver", data={
+        "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1"})
+    receiver.add_to_hass(hass)
+    zha = MockConfigEntry(domain="zigbee_a", title="ZHA")
+    zha.add_to_hass(hass)
+    z2m = MockConfigEntry(domain="zigbee_b", title="Zigbee2MQTT")
+    z2m.add_to_hass(hass)
+    # As Zigbee2MQTT's discovery registers it (checked on a real one, 2026-12-18).
+    trvzb = add_valve(hass, z2m, "sonoff_valve", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                      manufacturer="SONOFF", area_id=None, current=18, target=21, battery=90, action="heating",
+                      identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe123456")})
+    # The same valve on ZHA: not offered (only tried on Zigbee2MQTT).
+    zha_trvzb = add_valve(hass, zha, "trv_zha", model="TRVZB", manufacturer="SONOFF", area_id=None,
+                          current=18, target=21, battery=90, identifiers={("zha", "0c:ef:f6:ff:fe:65:43:21")})
+    hive = add_valve(hass, zha, "hall_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
+                     current=19, target=20, battery=80)
+    entities = er.async_get(hass)
+    sensor = entities.async_get_or_create(
+        "sensor", "zigbee_a", "room-a-temp", suggested_object_id="room_a_temperature", config_entry=zha).entity_id
+    hass.states.async_set(sensor, "18.2", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    set_values = async_mock_service(hass, "number", "set_value")
+    set_temperatures = async_mock_service(hass, "climate", "set_temperature")
+
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def ws(msg_id: int, **msg):
+        await client.send_json({"id": msg_id, **msg})
+        reply = await client.receive_json()
+        while reply.get("type") == "event":
+            reply = await client.receive_json()
+        return reply
+
+    msg = await ws(1, type="hive_local/rooms/candidates")
+    valves = {v["entity_id"]: v for v in msg["result"]["valves"]}
+    assert set(valves) == {trvzb, hive}
+    assert valves[trvzb]["kind"] == "sonoff_trvzb" and valves[trvzb]["capabilities"] == []
+    assert valves[hive]["capabilities"] == ["clock", "room_sensor", "schedule"]
+    msg = await ws(2, type="hive_local/rooms/save", name="Room A", valves=[zha_trvzb])
+    assert not msg["success"] and msg["error"]["code"] == "invalid"
+
+    msg = await ws(3, type="hive_local/rooms/save", name="Room A", valves=[trvzb], sensor=sensor)
+    assert msg["success"], msg
+    room_id = msg["result"]["room"]["id"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    rooms = hass.data["hive_local_rooms"]
+    status = rooms.status()["rooms"][0]
+    assert status["capabilities"] == [] and status["has_schedule"] is False
+    assert status["heating"] is True and status["valve_states"][0]["kind"] == "sonoff_trvzb"
+    # The room sensor isn't pushed into it.
+    assert set_values == [] and status["external_sensor"] == "unsupported"
+
+    msg = await ws(4, type="hive_local/rooms/set_target", room_id=room_id, temperature=22)
+    assert msg["success"] and msg["result"]["failed"] == []
+    # A TRVZB has its own off / auto (its own schedule) / heat: the room's target puts it on heat.
+    assert [dict(c.data) for c in set_temperatures] == [{"entity_id": trvzb, "temperature": 22, "hvac_mode": "heat"}]
+    msg = await ws(41, type="hive_local/rooms/boost", room_id=room_id, minutes=30, temperature=23)
+    assert msg["success"], msg
+    assert dict(set_temperatures[-1].data) == {"entity_id": trvzb, "temperature": 23, "hvac_mode": "heat"}
+    msg = await ws(42, type="hive_local/rooms/cancel_boost", room_id=room_id)
+    assert msg["success"], msg
+
+    # No schedule kept on it: nothing to read or write, and the room can't follow one.
+    msg = await ws(50, type="hive_local/rooms/schedule/get", room_id=room_id)
+    assert not msg["success"] and "schedule" in msg["error"]["message"]
+    msg = await ws(60, type="hive_local/rooms/schedule/set", room_id=room_id,
+                   schedule={"monday": [{"time": "06:00", "setpoint": 20}]})
+    assert not msg["success"] and "schedule" in msg["error"]["message"]
+    msg = await ws(70, type="hive_local/rooms/mode", room_id=room_id, mode="schedule")
+    assert not msg["success"] and "schedule" in msg["error"]["message"]
+    assert rooms.mode(room_id) == "manual"
+
+    # With a Hive valve as well, the room still can't do what the TRVZB can't.
+    msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive])
+    assert msg["success"], msg
+    assert rooms.status()["rooms"][0]["capabilities"] == []
+    # The Danfoss schedule keys only ever go to the Hive valve, never the TRVZB.
+    linked = []
+
+    async def link(hass, entity_id):
+        linked.append(entity_id)
+        raise HomeAssistantError("not reached in this test")
+
+    with patch("custom_components.hive_local.valve_schedule.async_link", link):
+        # As room pre-heat and the room's mode reach them, past the websocket's refusal.
+        await valve_schedule.async_read_room(hass, rooms, room_id)
+        await valve_schedule.async_set_room_schedule_mode(hass, rooms, room_id, False)
+        with pytest.raises(HomeAssistantError):
+            await valve_schedule.async_write_room(hass, rooms, room_id, {"monday": [{"time": "06:00", "setpoint": 20}]})
+    assert linked == [hive, hive, hive]
+
+    assert not [r for r in caplog.records if r.name.startswith("custom_components.hive_local") and r.levelname in ("WARNING", "ERROR")]
+
+
+async def test_sonoff_trvzb_joining_a_scheduled_room(hass: HomeAssistant, hass_ws_client) -> None:
+    """#62: a room on its valves' schedule goes to Manual before a TRVZB joins (refused, and
+    left on Schedule, while a valve misses it), comes back from Away on Manual, and a room
+    with a TRVZB keeps its boost when asked to go back to a schedule it can't have."""
+    receiver = MockConfigEntry(domain="hive_local", title="Receiver", data={
+        "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1"})
+    receiver.add_to_hass(hass)
+    zha = MockConfigEntry(domain="zigbee_a", title="ZHA")
+    zha.add_to_hass(hass)
+    z2m = MockConfigEntry(domain="zigbee_b", title="Zigbee2MQTT")
+    z2m.add_to_hass(hass)
+    trvzb = add_valve(hass, z2m, "sonoff_valve", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                      manufacturer="SONOFF", area_id=None, current=18, target=21, battery=90,
+                      identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe123456")})
+    hive = add_valve(hass, zha, "hall_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
+                     current=19, target=20, battery=80)
+    async_mock_service(hass, "climate", "set_temperature")
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done()
+    rooms = hass.data["hive_local_rooms"]
+    hall = await rooms.async_save_room({"name": "Hall", "valves": [hive]})
+    hall["mode"] = "schedule"
+
+    # The Hive valve can't be reached (no ZHA here), so it didn't leave its schedule: refused,
+    # and the valves that did leave it are put back on it, as the room still says Schedule.
+    switched = []
+
+    async def schedule_mode(hass, rooms, room_id, enabled):
+        switched.append(enabled)
+        return {"failed": [hive] if not enabled else []}
+
+    with (
+        patch("custom_components.hive_local.valve_schedule.async_set_room_schedule_mode", schedule_mode),
+        pytest.raises(RoomError, match="didn't leave"),
+    ):
+        await rooms.async_save_room({"name": "Hall", "valves": [hive, trvzb]}, hall["id"])
+    assert switched == [False, True]
+    assert rooms.mode(hall["id"]) == "schedule" and rooms._room(hall["id"])["valves"] == [hive]
+    with patch("custom_components.hive_local.valve_schedule.async_set_room_schedule_mode",
+               return_value={"failed": []}):
+        await rooms.async_save_room({"name": "Hall", "valves": [hive, trvzb]}, hall["id"])
+    assert rooms.mode(hall["id"]) == "manual" and rooms._room(hall["id"])["valves"] == [hive, trvzb]
+
+    # Away from a schedule: back on Manual instead.
+    study = await rooms.async_save_room({"name": "Study", "valves": [hive]})
+    study |= {"mode": "off", "away_restore": "schedule"}
+    await rooms.async_save_room({"name": "Study", "valves": [hive, trvzb]}, study["id"])
+    assert rooms._room(study["id"])["away_restore"] == "manual"
+    await rooms.async_away(receiver.entry_id, False)
+    assert rooms.mode(study["id"]) == "manual"
+
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "hive_local/rooms/boost", "room_id": hall["id"], "minutes": 30, "temperature": 22})
+    assert (await client.receive_json())["success"]
+    await client.send_json({"id": 2, "type": "hive_local/rooms/back_to_schedule", "room_id": hall["id"]})
+    msg = await client.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "invalid"
+    assert hass.data["hive_local_room_boosts"].get(hall["id"]) is not None
 
 
 async def _minutes(hass: HomeAssistant, freezer, n: int) -> None:

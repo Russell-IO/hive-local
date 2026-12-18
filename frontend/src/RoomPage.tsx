@@ -63,8 +63,15 @@ export function RoomPage({
   useEffect(() => {
     if (tab === "schedule") setScheduleOpened(true);
   }, [tab]);
+  // The Schedule tab goes when a valve that can't keep one joins (a Sonoff TRVZB, #62).
+  const lostSchedule = room ? !(room.capabilities?.includes("schedule") ?? true) : false;
+  useEffect(() => {
+    if (lostSchedule && tab === "schedule") onTab("control");
+  }, [lostSchedule, tab, onTab]);
 
   if (!room) return null;
+  // A room whose valves can't all keep a schedule (a Sonoff TRVZB, #62) has no Schedule tab or pre-heat.
+  const scheduled = room.capabilities?.includes("schedule") ?? true;
   const several = devices.length > 1;
   const heat = status[room.receiver ?? devices[0]?.entry_id ?? ""]?.heat;
   const subtitle = [several ? room.receiver_name : null, roomModeText(room)].filter(Boolean).join(" · ");
@@ -84,7 +91,7 @@ export function RoomPage({
         </div>
       </div>
       <div className="page-tabs" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => scheduled || t.id !== "schedule").map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "on" : ""} onClick={() => onTab(t.id)}>
             {t.label}
           </button>
@@ -103,10 +110,10 @@ export function RoomPage({
             page
           />
           <RoomControl getHass={getHass} room={room} />
-          <RoomPreheatCard getHass={getHass} room={room} />
+          {scheduled && <RoomPreheatCard getHass={getHass} room={room} />}
         </>
       )}
-      {scheduleOpened && (
+      {scheduled && scheduleOpened && (
         <div hidden={tab !== "schedule"}>
           <RoomScheduleDialog getHass={getHass} room={room} page />
         </div>

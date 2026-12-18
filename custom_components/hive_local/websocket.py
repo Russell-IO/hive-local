@@ -82,6 +82,7 @@ from .const import (
 from .data import HiveConfigEntry
 from . import valve_schedule
 from .room_manager import DATA_ROOMS, SIGNAL_ROOMS, RoomManager
+from .rooms import SCHEDULE, RoomError
 from .valve_sensor_controller import SIGNAL_VALVE_SENSORS
 from .settings import DATA_SETTINGS, HouseSettings, SettingsError
 from .schedule import ScheduleError, split_rewrite, validate
@@ -729,6 +730,13 @@ async def ws_rooms_cancel_boost(hass, connection, msg: dict[str, Any], rooms: Ro
     connection.send_result(msg["id"], {"ok": True})
 
 
+def _require_schedule(rooms: RoomManager, room_id: str) -> None:
+    """A room with a valve that keeps no schedule (a Sonoff TRVZB, #62) has none to read, write
+    or go back to. An unknown room is left to the caller, as before."""
+    if any(r["id"] == room_id for r in rooms.rooms) and SCHEDULE not in rooms.capabilities(room_id):
+        raise RoomError("Not every valve in this room can keep a schedule")
+
+
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/back_to_schedule"} | ROOM)
 @websocket_api.async_response
 @_rooms_handler
@@ -738,6 +746,7 @@ async def ws_rooms_back_to_schedule(hass, connection, msg: dict[str, Any], rooms
         connection.send_error(msg["id"], "busy", STILL_READING)
         return
     rooms._room(msg["room_id"])  # noqa: SLF001 - unknown room -> "invalid"
+    _require_schedule(rooms, msg["room_id"])  # before the boost ends
     await hass.data[DATA_ROOM_BOOSTS].async_cancel(msg["room_id"])
     failed = await rooms.async_set_mode(msg["room_id"], "schedule")
     connection.send_result(msg["id"], {"failed": failed})
@@ -747,6 +756,7 @@ async def ws_rooms_back_to_schedule(hass, connection, msg: dict[str, Any], rooms
 @websocket_api.async_response
 @_rooms_handler
 async def ws_rooms_schedule_get(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
+    _require_schedule(rooms, msg["room_id"])
     with _reading(hass, ("room", msg["room_id"])):
         result = await valve_schedule.async_read_room(hass, rooms, msg["room_id"])
     hass.data[DATA_ROOM_PREHEAT].schedule_seen(msg["room_id"], result["schedule"])
@@ -763,6 +773,7 @@ async def ws_rooms_schedule_set(hass, connection, msg: dict[str, Any], rooms: Ro
     if _being_read(hass, ("room", msg["room_id"])):
         connection.send_error(msg["id"], "busy", STILL_READING)
         return
+    _require_schedule(rooms, msg["room_id"])
     result = await valve_schedule.async_write_room(hass, rooms, msg["room_id"], msg["schedule"])
     hass.data[DATA_ROOM_PREHEAT].schedule_seen(msg["room_id"], result["schedule"])
     # Only the days at least one valve took.

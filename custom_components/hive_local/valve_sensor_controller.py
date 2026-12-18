@@ -36,6 +36,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from . import valve_sensor as vs
 from .const import DOMAIN
 from .room_manager import SIGNAL_ROOMS, RoomManager
+from .rooms import ROOM_SENSOR
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +97,8 @@ class ValveSensors:
 
     def entities(self, valve: str) -> tuple[str | None, str | None]:
         """The valve device's external room sensor number and radiator_covered switch."""
+        if not self.rooms.supports(valve, ROOM_SENSOR):
+            return None, None  # not a Hive valve (a Sonoff TRVZB, #62)
         registry = er.async_get(self.hass)
         entry = registry.async_get(valve)
         number = switch = None

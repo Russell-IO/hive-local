@@ -407,7 +407,22 @@
         "string"
        ]
       },
+      "capabilities": {
+       "type": [
+        "array"
+       ],
+       "items": {
+        "type": [
+         "string"
+        ]
+       }
+      },
       "entity_id": {
+       "type": [
+        "string"
+       ]
+      },
+      "kind": {
        "type": [
         "string"
        ]
@@ -420,7 +435,9 @@
      },
      "required": [
       "area",
+      "capabilities",
       "entity_id",
+      "kind",
       "name"
      ]
     }
@@ -1219,6 +1236,16 @@
         "until"
        ]
       },
+      "capabilities": {
+       "type": [
+        "array"
+       ],
+       "items": {
+        "type": [
+         "string"
+        ]
+       }
+      },
       "current_temperature": {
        "type": [
         "number"
@@ -1472,6 +1499,11 @@
            "boolean"
           ]
          },
+         "kind": {
+          "type": [
+           "string"
+          ]
+         },
          "name": {
           "type": [
            "string"
@@ -1499,6 +1531,7 @@
          "external_sensor_sent",
          "hvac_action",
          "identify",
+         "kind",
          "name",
          "radiator_covered",
          "target"
@@ -1545,6 +1578,7 @@
       "away",
       "battery_low",
       "boost",
+      "capabilities",
       "current_temperature",
       "external_sensor",
       "frost",
@@ -1723,6 +1757,11 @@
         "boolean"
        ]
       },
+      "kind": {
+       "type": [
+        "string"
+       ]
+      },
       "name": {
        "type": [
         "string"
@@ -1757,6 +1796,7 @@
       "external_sensor_sent",
       "hvac_action",
       "identify",
+      "kind",
       "name",
       "radiator_covered",
       "room",

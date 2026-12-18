@@ -14,6 +14,9 @@ Zigbee2MQTT: the Ally's `schedule_<day>` keys (zigbee-herdsman-converters
 `danfossWeeklySchedule`, one setWeeklySchedule per key) on the valve's own topic, found
 from its IEEE address in bridge/devices. Z2M keeps the valve's clock set itself.
 
+Only valves with rooms.SCHEDULE (Hive's) are read or written; others in the room (a Sonoff
+TRVZB, #62) are left alone.
+
 Unverified on real valves: the timings for a sleepy valve, and whether the Ally takes
 6 transitions with repeats as the receiver does.
 """
@@ -41,6 +44,7 @@ from .const import (
     VALVE_READ_TIMEOUT,
 )
 from .room_manager import RoomManager
+from .rooms import SCHEDULE
 from .schedule import DAYS, validate
 from .trv import (
     VALVE_MAX,
@@ -170,6 +174,11 @@ async def async_link(hass: HomeAssistant, entity_id: str) -> ValveLink:
     return Z2MValve(hass, await _async_z2m_topic(hass, ieee))
 
 
+def _schedule_valves(rooms: RoomManager, room_id: str) -> list[str]:
+    """The room's valves that keep a weekly schedule of their own."""
+    return [v for v in rooms._room(room_id)["valves"] if rooms.supports(v, SCHEDULE)]  # noqa: SLF001
+
+
 def _name(hass: HomeAssistant, entity_id: str) -> str:
     state = hass.states.get(entity_id)
     return state.name if state else entity_id
@@ -194,8 +203,7 @@ async def _read_one(hass: HomeAssistant, entity_id: str) -> tuple[dict[str, Any]
 
 async def async_read_room(hass: HomeAssistant, rooms: RoomManager, room_id: str) -> dict[str, Any]:
     """Read every valve in the room. The schedule is the first valve's (see combine_reads)."""
-    room = rooms._room(room_id)  # noqa: SLF001
-    results = await asyncio.gather(*(_read_one(hass, v) for v in room["valves"]))
+    results = await asyncio.gather(*(_read_one(hass, v) for v in _schedule_valves(rooms, room_id)))
     valves = [info for info, _ in results]
     schedule, differs = combine_reads([s for _, s in results if s])
     return {
@@ -228,9 +236,11 @@ async def async_write_room(
     hass: HomeAssistant, rooms: RoomManager, room_id: str, schedule: Schedule
 ) -> dict[str, Any]:
     """Write the given days to every valve in the room (one command per day each)."""
-    room = rooms._room(room_id)  # noqa: SLF001
+    valves_to_write = _schedule_valves(rooms, room_id)
+    if not valves_to_write:
+        raise HomeAssistantError("None of this room's valves can keep a schedule")
     clean = validate(schedule, max_transitions=MAX_TRANSITIONS, min_setpoint=VALVE_MIN, max_setpoint=VALVE_MAX)
-    valves = await asyncio.gather(*(_write_one(hass, v, clean) for v in room["valves"]))
+    valves = await asyncio.gather(*(_write_one(hass, v, clean) for v in valves_to_write))
     failed = [v["entity_id"] for v in valves if v["error"]]
     if valves and len(failed) == len(valves):
         raise HomeAssistantError(
@@ -249,7 +259,7 @@ async def async_set_room_schedule_mode(
 ) -> dict[str, Any]:
     """Make every valve in the room follow its schedule (or go back to a fixed setpoint)."""
     failed = []
-    for entity_id in rooms._room(room_id)["valves"]:  # noqa: SLF001
+    for entity_id in _schedule_valves(rooms, room_id):
         try:
             await (await async_link(hass, entity_id)).async_set_schedule_mode(enabled)
         except HomeAssistantError as err:

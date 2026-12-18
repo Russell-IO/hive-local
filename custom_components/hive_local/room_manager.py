@@ -1,9 +1,11 @@
-"""House-wide rooms: Hive radiator valves, an optional temperature sensor, and the
+"""House-wide rooms: radiator valves, an optional temperature sensor, and the
 receiver whose zone heats each room.
 
 Valves are used through their Home Assistant climate entities, so they work on ZHA
-and Zigbee2MQTT alike. Only Hive valves are offered (rooms.is_hive_valve). One
-RoomManager per HA, in hass.data[DATA_ROOMS], stored in .storage/hive_local.rooms.
+and Zigbee2MQTT alike. Only the valves rooms.valve_kind knows are offered: Hive valves,
+and Sonoff TRVZBs on Zigbee2MQTT (#62), which can't do what rooms.valve_capabilities
+leaves out (their own schedule, the room sensor, the clock). One RoomManager per HA,
+in hass.data[DATA_ROOMS], stored in .storage/hive_local.rooms.
 """
 
 from __future__ import annotations
@@ -24,7 +26,19 @@ from homeassistant.helpers.storage import Store
 from . import valve_sensor
 from .const import DOMAIN
 from .window import WINDOW_CLASSES
-from .rooms import RoomError, clean_room, is_hive_valve, new_room_id, suggest_rooms, summarise
+from .rooms import (
+    SCHEDULE,
+    SONOFF_TRVZB,
+    RoomError,
+    clean_room,
+    new_room_id,
+    room_capabilities,
+    suggest_rooms,
+    summarise,
+    valve_capabilities,
+    valve_kind,
+)
+from .trv import valve_address
 
 STORAGE_VERSION = 1
 DATA_ROOMS = f"{DOMAIN}_rooms"
@@ -98,19 +112,49 @@ class RoomManager:
         area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
         return area.name if area else None
 
-    def _is_hive_valve(self, entity_id: str) -> bool:
+    def valve_kind(self, entity_id: str) -> str | None:
+        """rooms.HIVE or rooms.SONOFF_TRVZB for a valve rooms can use, else None."""
         entry = er.async_get(self.hass).async_get(entity_id)
         device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
-        return device is not None and is_hive_valve(device.model, device.model_id)
+        if device is None:
+            return None
+        kind = valve_kind(device.model, device.model_id)
+        if kind == SONOFF_TRVZB and (valve_address(device.identifiers) or ("",))[0] != "z2m":
+            return None  # only tried on Zigbee2MQTT
+        return kind
+
+    def supports(self, entity_id: str, capability: str) -> bool:
+        """Whether a valve can do one of rooms' capabilities (SCHEDULE, ROOM_SENSOR, CLOCK).
+
+        A valve of no known kind (renamed or removed in HA) isn't ruled out: it's tried as before.
+        """
+        kind = self.valve_kind(entity_id)
+        return kind is None or capability in valve_capabilities(kind)
+
+    def setpoint(self, entity_id: str, temperature: float) -> dict[str, Any]:
+        """climate.set_temperature's data to set a valve to temperature.
+
+        A Sonoff TRVZB has its own off and auto (its own schedule) as well as heat: a room
+        setting it means heat, or it could stay off or follow its schedule instead (#62).
+        """
+        data: dict[str, Any] = {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}
+        if self.valve_kind(entity_id) == SONOFF_TRVZB:
+            data["hvac_mode"] = "heat"
+        return data
+
+    def capabilities(self, room_id: str) -> set[str]:
+        """What every valve in the room can do."""
+        return room_capabilities([self.valve_kind(v) for v in self._room(room_id)["valves"]])
 
     @callback
     def candidates(self) -> dict[str, list[dict[str, Any]]]:
-        """Hive radiator valves' climate entities, temperature sensors, window sensors and receivers."""
+        """Radiator valves' climate entities, temperature sensors, window sensors and receivers."""
         valves, sensors, windows = [], [], []
         for state in self.hass.states.async_all("climate"):
-            if not self._is_hive_valve(state.entity_id):
+            if (kind := self.valve_kind(state.entity_id)) is None:
                 continue
-            valves.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id)})
+            valves.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id),
+                           "kind": kind, "capabilities": sorted(valve_capabilities(kind))})
         for state in self.hass.states.async_all("sensor"):
             if state.attributes.get("device_class") == "temperature":
                 sensors.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id)})
@@ -153,9 +197,9 @@ class RoomManager:
         return None
 
     async def async_identify(self, entity_id: str) -> None:
-        """Make a Hive valve flash its light, to tell which one it is."""
-        if not self._is_hive_valve(entity_id):
-            raise RoomError("Not a Hive radiator valve")
+        """Make a valve flash its light, to tell which one it is."""
+        if self.valve_kind(entity_id) is None:
+            raise RoomError("Not a radiator valve Hive Local can use")
         button = self._identify_button(entity_id)
         if button is None:
             raise RoomError("This valve can't flash its light (no Identify button in Home Assistant)")
@@ -192,6 +236,7 @@ class RoomManager:
             "battery": battery.state if battery else None,
             "battery_entity": battery_id,
             "identify": self._identify_button(entity_id) is not None,
+            "kind": self.valve_kind(entity_id),
         } | (self.valve_sensors.valve_status(entity_id) if self.valve_sensors else {})
 
     @callback
@@ -204,6 +249,7 @@ class RoomManager:
         out = []
         for room in self.rooms:
             valves = [self._valve(v) for v in room["valves"]]
+            capabilities = room_capabilities([v["kind"] for v in valves])
             sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
             out.append(
                 room
@@ -221,8 +267,14 @@ class RoomManager:
                     "away": "away_restore" in room,
                     # A schedule has been read from or written to its valves, so "back to
                     # schedule" has something known to go back to (a new valve's is the factory's).
-                    "has_schedule": room.get("mode") == ROOM_SCHEDULE
-                    or bool(library and library.get(f"room/{room['id']}")["versions"]),
+                    "has_schedule": SCHEDULE in capabilities
+                    and (
+                        room.get("mode") == ROOM_SCHEDULE
+                        or bool(library and library.get(f"room/{room['id']}")["versions"])
+                    ),
+                    # What every valve can do: the panel hides the schedule and the room sensor
+                    # on the valves when one can't (a Sonoff TRVZB, #62).
+                    "capabilities": sorted(capabilities),
                     "windows": room.get("windows") or [],
                     "window_detection": room.get("window_detection", True),
                     "window": self.windows.as_dict(room["id"]) if self.windows else None,
@@ -236,7 +288,7 @@ class RoomManager:
 
     @callback
     def valves(self) -> list[dict[str, Any]]:
-        """Every Hive radiator valve HA knows about, for the Devices tab: live state, area and room."""
+        """Every radiator valve rooms can use, for the Devices tab: live state, area and room."""
         in_room = {v: room["name"] for room in self.rooms for v in room["valves"]}
         return [
             self._valve(c["entity_id"]) | {"area": c["area"], "room": in_room.get(c["entity_id"])}
@@ -280,6 +332,8 @@ class RoomManager:
             receivers=[r["entry_id"] for r in self.receivers()],
             known_windows=known_windows,
         )
+        if room_id is not None and SCHEDULE not in room_capabilities([self.valve_kind(v) for v in room["valves"]]):
+            await self._async_leave_schedule(room_id)
         if room_id is None:
             room = {"id": new_room_id({r["id"] for r in self.rooms})} | room
             self.rooms.append(room)
@@ -289,6 +343,29 @@ class RoomManager:
             room = existing
         await self._async_save()
         return room
+
+    async def _async_leave_schedule(self, room_id: str) -> None:
+        """A valve that can't keep a schedule (a Sonoff TRVZB, #62) is joining: the room goes
+        to Manual first, and comes back from Away on Manual rather than Schedule.
+
+        Refused if a valve didn't leave its schedule, keeping the room on Schedule so saving
+        again tries again: a valve that missed it would follow its schedule unseen.
+        """
+        from . import valve_schedule  # noqa: PLC0415 - avoid an import cycle
+
+        room = self._room(room_id)
+        if room.get("mode") == ROOM_SCHEDULE and (failed := await self.async_set_mode(room_id, ROOM_MANUAL)):
+            # The valves that did leave it go back on it, so the room is on Schedule as it says.
+            await valve_schedule.async_set_room_schedule_mode(self.hass, self, room_id, True)
+            room["mode"] = ROOM_SCHEDULE
+            await self._async_save()
+            names = ", ".join(s.name if (s := self.hass.states.get(v)) else v for v in failed)
+            raise RoomError(
+                f"{names} didn't leave the valves' schedule, which the new valve can't follow. "
+                "It may be asleep: press its dial, then save again"
+            )
+        if room.get("away_restore") == ROOM_SCHEDULE:
+            room["away_restore"] = ROOM_MANUAL
 
     # --- the room's mode (its climate entity: auto / heat / off) ---------------------
 
@@ -316,6 +393,8 @@ class RoomManager:
 
         if mode not in ROOM_MODES:
             raise RoomError(f"Unknown mode: {mode}")
+        if mode == ROOM_SCHEDULE and SCHEDULE not in self.capabilities(room_id):
+            raise RoomError("Not every valve in this room can keep a schedule")
         room = self._room(room_id)
         if not away and room.pop("away_restore", None) is not None:
             # Changed by hand while away: it stays as set when you come back.
@@ -405,7 +484,7 @@ class RoomManager:
                 await self.hass.services.async_call(
                     "climate",
                     "set_temperature",
-                    {"entity_id": entity_id, ATTR_TEMPERATURE: temperature},
+                    self.setpoint(entity_id, temperature),
                     blocking=True,
                 )
             except HomeAssistantError:

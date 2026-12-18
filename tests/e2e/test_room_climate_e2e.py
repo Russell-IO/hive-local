@@ -178,3 +178,27 @@ async def test_room_climate_entity(hass, mqtt_mock, freezer, hass_ws_client):
     freezer.tick(timedelta(minutes=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
+
+
+@pytest.mark.freeze_time("2026-11-30 10:00:00")
+async def test_room_climate_without_a_valve_schedule(hass, mqtt_mock, freezer):
+    """#62: a room with a Sonoff TRVZB (no schedule of its own) offers heat and off, not auto."""
+    await setup(hass)
+    z2m = MockConfigEntry(domain="zigbee_b", title="Zigbee2MQTT")
+    z2m.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=z2m.entry_id, identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe123456")},
+        manufacturer="SONOFF", model="Zigbee thermostatic radiator valve", model_id="TRVZB")
+    trvzb = er.async_get(hass).async_get_or_create("climate", "zigbee_b", "sonoff", device_id=device.id,
+                                                   suggested_object_id="sonoff_valve", config_entry=z2m).entity_id
+    valve(hass, trvzb, 18.0, 20.0)
+    rooms = hass.data["hive_local_rooms"]
+    await rooms.async_save_room({"name": "Room A", "valves": [trvzb]})
+    await rooms.async_save_room({"name": "Bedroom", "valves": [BED]})
+    await hass.async_block_till_done()
+
+    assert hass.states.get("climate.room_a").attributes["hvac_modes"] == ["heat", "off"]
+    assert hass.states.get("climate.bedroom").attributes["hvac_modes"] == ["auto", "heat", "off"]
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()

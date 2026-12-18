@@ -42,6 +42,7 @@ from . import valve_clock as vc
 from . import valve_schedule
 from .const import DOMAIN
 from .room_manager import SIGNAL_ROOMS, RoomManager
+from .rooms import CLOCK
 from .trv import valve_address
 
 _LOGGER = logging.getLogger(__name__)
@@ -98,11 +99,13 @@ class ValveClocks:
     # --- which valves ------------------------------------------------------------------
 
     def _valves(self) -> list[tuple[str, str | None]]:
-        """Every Hive valve HA knows about, with its transport ("zha" / "z2m" / None)."""
+        """Every valve HA knows about that keeps a clock (Hive's), with its transport ("zha" / "z2m" / None)."""
         entities = er.async_get(self.hass)
         devices = dr.async_get(self.hass)
         out = []
         for candidate in self.rooms.candidates()["valves"]:
+            if CLOCK not in candidate["capabilities"]:
+                continue
             entity_id = candidate["entity_id"]
             entry = entities.async_get(entity_id)
             device = devices.async_get(entry.device_id) if entry and entry.device_id else None

@@ -309,6 +309,13 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
       .catch(() => {});
   }, [getHass]);
   const manyReceivers = (candidates?.receivers.length ?? 0) > 1;
+  // Only Hive valves can heat to the room sensor's reading (a Sonoff TRVZB can't yet, #62).
+  const chosenValves = (candidates?.valves ?? []).filter((c) => valves.has(c.entity_id));
+  const sensorCapable = (c: Candidate) => c.capabilities?.includes("room_sensor") ?? true;
+  const canUseSensor = chosenValves.some(sensorCapable);
+  const sensorText = chosenValves.every(sensorCapable)
+    ? "The valves heat to this reading instead of their own, taken beside the radiator."
+    : "The Hive valves heat to this reading instead of their own. A Sonoff TRVZB keeps using its own.";
   // How the valves are doing with the saved sensor (not shown for unsaved changes).
   const editorNote = room && room.sensor === sensor && onValves && (room.sensor_on_valves ?? true) ? sensorNote(room) : null;
 
@@ -359,12 +366,12 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
 
         <fieldset className="field">
           <legend>
-            Hive radiator valves
+            Radiator valves
             {valves.size > 0 && <span className="valve-count">{valves.size} chosen</span>}
           </legend>
           {!candidates && !error && <span className="muted small">Loading…</span>}
           {candidates && !candidates.valves.length && (
-            <span className="muted small">No Hive radiator valves found. Pair them with ZHA or Zigbee2MQTT first.</span>
+            <span className="muted small">No radiator valves found. Pair Hive valves with ZHA or Zigbee2MQTT, or Sonoff TRVZBs with Zigbee2MQTT, first.</span>
           )}
           <ValvePicker getHass={getHass} valves={candidates?.valves ?? []} info={info} roomName={name} thisRoom={room?.name ?? null} chosen={valves} onToggle={toggle} />
         </fieldset>
@@ -382,13 +389,13 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
           </select>
         </label>
 
-        {sensor && (
+        {sensor && canUseSensor && (
           <div className="sensor-toggle">
             <button type="button" role="checkbox" aria-checked={onValves} className="sensor-toggle-main" onClick={() => setOnValves((v) => !v)}>
               <span className={`valve-check ${onValves ? "on" : ""}`} aria-hidden="true">{onValves && <Icon name="check" />}</span>
               <span className="valve-pick-text">
                 <span>Use the room sensor on the valves</span>
-                <span className="muted small">The valves heat to this reading instead of their own, taken beside the radiator.</span>
+                <span className="muted small">{sensorText}</span>
               </span>
             </button>
             {editorNote && <span className={`small ${editorNote.warn ? "warn" : "muted"}`}>{editorNote.text}.</span>}
@@ -514,6 +521,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const mode: RoomMode = room.mode ?? "manual";
+  const modes = room.capabilities?.includes("schedule") ?? true ? ROOM_MODES : ROOM_MODES.filter((m) => m.id !== "schedule");
   const failedText = (failed: string[]) => {
     const names = room.valve_states.filter((v) => failed.includes(v.entity_id)).map((v) => v.name);
     return `Didn't take on ${names.join(", ")}. It may be asleep: press its dial to wake it and try again.`;
@@ -601,7 +609,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
         />
       )}
       <div className="segmented full" role="radiogroup" aria-label="Mode">
-        {ROOM_MODES.map((m) => (
+        {modes.map((m) => (
           <button key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? "on" : ""} disabled={busy} onClick={() => mode !== m.id && setMode(m.id)}>
             {m.label}
           </button>
@@ -609,7 +617,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
       </div>
       {mode === "schedule" && <p className="muted small room-mode-note">The valves follow the schedule kept on them (the Schedule tab).</p>}
       {room.away && <p className="muted small room-mode-note">Away: the valves hold frost protection, {room.frost ?? 12}°. The room goes back to how it was when you're back (choosing a mode here keeps that instead).</p>}
-      {mode === "off" && !room.away && <p className="muted small room-mode-note">A Hive valve can't switch off, so they hold the room at frost protection, {room.frost ?? 12}° (frost protection in Settings → Receiver). Their targets come back when you turn the room on.</p>}
+      {mode === "off" && !room.away && <p className="muted small room-mode-note">Off holds the valves at frost protection, {room.frost ?? 12}° (frost protection in Settings → Receiver). Their targets come back when you turn the room on.</p>}
       {message && <div className="status error">{message}</div>}
       <div className="sheet-field">
         <span className="sheet-label">Valves</span>
@@ -701,12 +709,12 @@ export function RoomSetupDialog({ getHass, onDone }: { getHass: () => Hass; onDo
       <h2>Set up your rooms</h2>
       {!found && !error && <p className="muted setup-intro">Looking for your valves…</p>}
       {found && !found.rooms.length && (
-        <p className="muted setup-intro">Every Hive radiator valve with an area is already in a room. Give the others an area in Home Assistant, or add rooms by hand.</p>
+        <p className="muted setup-intro">Every radiator valve with an area is already in a room. Give the others an area in Home Assistant, or add rooms by hand.</p>
       )}
       {found && found.rooms.length > 0 && (
         <>
           <p className="muted setup-intro">
-            Found {valveCount} Hive radiator valve{valveCount === 1 ? "" : "s"} in {found.rooms.length} area{found.rooms.length === 1 ? "" : "s"}. Pick the rooms to create. You can rename or change any of them later.
+            Found {valveCount} radiator valve{valveCount === 1 ? "" : "s"} in {found.rooms.length} area{found.rooms.length === 1 ? "" : "s"}. Pick the rooms to create. You can rename or change any of them later.
           </p>
           <div className="setup-list">
             {found.rooms.map((s, i) => {

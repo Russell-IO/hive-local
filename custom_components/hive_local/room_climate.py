@@ -46,7 +46,7 @@ from .room_manager import (
     SIGNAL_ROOMS,
     RoomManager,
 )
-from .rooms import RoomError, summarise
+from .rooms import SCHEDULE, RoomError, summarise
 
 TO_HVAC = {ROOM_SCHEDULE: HVACMode.AUTO, ROOM_MANUAL: HVACMode.HEAT, ROOM_OFF: HVACMode.OFF}
 FROM_HVAC = {v: k for k, v in TO_HVAC.items()}
@@ -81,7 +81,6 @@ class RoomClimate(ClimateEntity):
     _attr_has_entity_name = True
     _attr_name = None  # the room's device name
     _attr_should_poll = False
-    _attr_hvac_modes = list(TO_HVAC.values())
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
         | ClimateEntityFeature.PRESET_MODE
@@ -134,6 +133,13 @@ class RoomClimate(ClimateEntity):
         return bool(summary) and len(summary.get("unavailable", [])) < len(self._room["valves"])  # type: ignore[index]
 
     # -- state ---------------------------------------------------------------------------------
+
+    @property
+    def hvac_modes(self) -> list[HVACMode]:
+        """No auto (the valves' own schedule) when a valve can't keep one (a Sonoff TRVZB, #62)."""
+        if self._room and SCHEDULE not in self._rooms.capabilities(self._room_id):
+            return [HVACMode.HEAT, HVACMode.OFF]
+        return list(TO_HVAC.values())
 
     @property
     def hvac_mode(self) -> HVACMode | None:
