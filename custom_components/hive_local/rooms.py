@@ -1,7 +1,7 @@
 """Pure room helpers (no Home Assistant imports, so they're unit-testable).
 
 Rooms are house-wide. A room is a set of radiator valves (their HA climate entities: Hive
-valves on ZHA or Zigbee2MQTT, Sonoff TRVZBs on Zigbee2MQTT), an optional temperature sensor,
+valves and Sonoff TRVZBs, on ZHA or Zigbee2MQTT), an optional temperature sensor,
 and the receiver (config entry) whose zone heats it:
 
     {"id": "a1b2c3", "name": "Lounge", "valves": ["climate.lounge_trv"],
@@ -29,7 +29,7 @@ LOW_BATTERY = 20  # % at or below which a valve's battery is flagged
 HIVE_VALVE_IDS = ("TRV001", "TRV003", "UK7004240")
 
 HIVE = "hive"
-SONOFF_TRVZB = "sonoff_trvzb"  # Zigbee2MQTT only (#62): model_id "TRVZB"
+SONOFF_TRVZB = "sonoff_trvzb"  # #62: model_id "TRVZB", on ZHA or Zigbee2MQTT
 
 # Which ids in a device's model / model_id make it a room valve, per kind.
 _VALVE_IDS = {HIVE: HIVE_VALVE_IDS, SONOFF_TRVZB: ("TRVZB",)}

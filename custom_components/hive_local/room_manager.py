@@ -3,7 +3,7 @@ receiver whose zone heats each room.
 
 Valves are used through their Home Assistant climate entities, so they work on ZHA
 and Zigbee2MQTT alike. Only the valves rooms.valve_kind knows are offered: Hive valves,
-and Sonoff TRVZBs on Zigbee2MQTT (#62), which can't do what rooms.valve_capabilities
+and Sonoff TRVZBs (#62), which can't do what rooms.valve_capabilities
 leaves out (their own schedule, the room sensor, the clock). One RoomManager per HA,
 in hass.data[DATA_ROOMS], stored in .storage/hive_local.rooms.
 """
@@ -37,7 +37,6 @@ from .rooms import (
     valve_capabilities,
     valve_kind,
 )
-from .trv import valve_address
 
 STORAGE_VERSION = 1
 DATA_ROOMS = f"{DOMAIN}_rooms"
@@ -117,10 +116,7 @@ class RoomManager:
         device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
         if device is None:
             return None
-        kind = valve_kind(device.model, device.model_id)
-        if kind == SONOFF_TRVZB and (valve_address(device.identifiers) or ("",))[0] != "z2m":
-            return None  # only tried on Zigbee2MQTT
-        return kind
+        return valve_kind(device.model, device.model_id)
 
     def supports(self, entity_id: str, capability: str) -> bool:
         """Whether a valve can do one of rooms' capabilities (SCHEDULE, ROOM_SENSOR, CLOCK).

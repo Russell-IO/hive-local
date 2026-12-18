@@ -209,7 +209,7 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     trvzb = add_valve(hass, z2m, "sonoff_valve", model="Zigbee thermostatic radiator valve", model_id="TRVZB",
                       manufacturer="SONOFF", area_id=None, current=18, target=21, battery=90, action="heating",
                       identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe123456")})
-    # The same valve on ZHA: not offered (only tried on Zigbee2MQTT).
+    # The same valve on ZHA: offered too (its schedule goes through ZCL, test_valve_schedule_e2e).
     zha_trvzb = add_valve(hass, zha, "trv_zha", model="TRVZB", manufacturer="SONOFF", area_id=None,
                           current=18, target=21, battery=90, identifiers={("zha", "0c:ef:f6:ff:fe:65:43:21")})
     hive = add_valve(hass, zha, "hall_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
@@ -241,11 +241,10 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
 
     msg = await ws(1, type="hive_local/rooms/candidates")
     valves = {v["entity_id"]: v for v in msg["result"]["valves"]}
-    assert set(valves) == {trvzb, hive}
+    assert set(valves) == {trvzb, zha_trvzb, hive}
     assert valves[trvzb]["kind"] == "sonoff_trvzb" and valves[trvzb]["capabilities"] == ["schedule"]
     assert valves[hive]["capabilities"] == ["clock", "room_sensor", "schedule"]
-    msg = await ws(2, type="hive_local/rooms/save", name="Room A", valves=[zha_trvzb])
-    assert not msg["success"] and msg["error"]["code"] == "invalid"
+    assert valves[zha_trvzb]["kind"] == "sonoff_trvzb"
 
     msg = await ws(30, type="hive_local/rooms/save", name="Room A", valves=[trvzb], sensor=sensor)
     assert msg["success"], msg

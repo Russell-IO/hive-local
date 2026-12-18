@@ -1,4 +1,5 @@
-"""A Hive radiator valve on ZHA: its weekly schedule, clock and schedule mode (#5).
+"""A Hive radiator valve on ZHA: its weekly schedule, clock and schedule mode (#5); and a
+Sonoff TRVZB on ZHA (#62).
 
 Endpoint 1 has the Thermostat cluster (the same weekly schedule commands as the
 receiver) and the Time cluster. Imported only when a room's valve is on ZHA.
@@ -22,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import VALVE_READ_TIMEOUT, VALVE_WAKE_WAIT
 from ..trv import VALVE_ENDPOINT, clamp_schedule, clock_offset, clock_ok, time_attributes
+from ..trvzb import fit, unwritten
 from .base import Schedule
 from .zha import read_weekly_schedule, send_when_awake, write_weekly_schedule
 
@@ -138,3 +140,38 @@ class ZHAValve:
             raise HomeAssistantError(f"It didn't respond: {err}") from err
         if failed := [r for r in result[0] if r.status != Status.SUCCESS]:
             raise HomeAssistantError(f"It refused: {failed}")
+
+
+class ZHASonoffValve(ZHAValve):
+    """A Sonoff TRVZB on ZHA (#62): the same ZCL weekly schedule commands, its days in the TRVZB's
+    own form (trvzb.py: starting at midnight), and its own auto as the room's Schedule. Its clock
+    is the coordinator's business, as on Zigbee2MQTT."""
+
+    def __init__(self, hass: HomeAssistant, device_id: str, entity_id: str, week: Schedule) -> None:
+        super().__init__(hass, device_id, entity_id)
+        self.entity_id = entity_id
+        self.week = week  # the room's last known week, for what a day carries on from
+
+    async def async_read(self) -> Schedule:
+        return unwritten(await super().async_read(), self.week)
+
+    async def async_write(self, schedule: Schedule) -> int:
+        try:
+            days = fit(schedule, self.week | schedule)
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        thermostat, _time = self._clusters()
+        return await write_weekly_schedule(thermostat, days, label=self.label, confirm=True, pad=False, wake_wait=VALVE_WAKE_WAIT)
+
+    async def async_clock(self, *, fix: bool) -> dict[str, Any]:
+        return {"offset": None, "ok": True, "set": False, "managed": "zha"}
+
+    async def async_schedule_mode(self) -> bool | None:
+        state = self.hass.states.get(self.entity_id)
+        return state.state == "auto" if state else None
+
+    async def async_set_schedule_mode(self, enabled: bool) -> None:
+        await self.hass.services.async_call(
+            "climate", "set_hvac_mode", {"entity_id": self.entity_id, "hvac_mode": "auto" if enabled else "heat"},
+            blocking=True,
+        )

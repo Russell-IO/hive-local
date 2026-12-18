@@ -14,7 +14,9 @@ Zigbee2MQTT: the Ally's `schedule_<day>` keys (zigbee-herdsman-converters
 `danfossWeeklySchedule`, one setWeeklySchedule per key) on the valve's own topic, found
 from its IEEE address in bridge/devices. Z2M keeps the valve's clock set itself.
 
-A Sonoff TRVZB on Zigbee2MQTT (#62) is written with `weekly_schedule_<day>` (trvzb.py). It
+A Sonoff TRVZB (#62) takes its days in its own form (trvzb.py: from midnight). On ZHA that's the
+same ZCL commands (transports/zha_valve.ZHASonoffValve). On Zigbee2MQTT it's written with
+`weekly_schedule_<day>`. It
 can't be asked for its schedule, so a read takes what Zigbee2MQTT last set or heard from it,
 from the valve's `weekly_schedule_<day>` text entities; without those it shows the last one
 Hive Local sent (the schedule library). It follows it in its own "auto" mode, which the room's
@@ -227,8 +229,10 @@ async def async_link(hass: HomeAssistant, entity_id: str, week: Schedule | None 
         raise HomeAssistantError("It isn't a ZHA or Zigbee2MQTT device")
     kind, ieee = address
     if kind == "zha":
-        from .transports.zha_valve import ZHAValve  # noqa: PLC0415  (only with ZHA)
+        from .transports.zha_valve import ZHASonoffValve, ZHAValve  # noqa: PLC0415  (only with ZHA)
 
+        if valve_kind(device.model, device.model_id) == SONOFF_TRVZB:
+            return ZHASonoffValve(hass, device.id, entity_id, week or {})
         return ZHAValve(hass, device.id, entity_id)
     if valve_kind(device.model, device.model_id) == SONOFF_TRVZB:
         return TRVZBValve(hass, ieee, entity_id, device.id, week or {})

@@ -9577,7 +9577,7 @@ function pe({ getHass: e, room: t, onDone: n, dialog: r }) {
 						}),
 						i && !i.valves.length && /* @__PURE__ */ (0, p.jsx)("span", {
 							className: "muted small",
-							children: "No radiator valves found. Pair Hive valves with ZHA or Zigbee2MQTT, or Sonoff TRVZBs with Zigbee2MQTT, first."
+							children: "No radiator valves found. Pair Hive valves or Sonoff TRVZBs with ZHA or Zigbee2MQTT first."
 						}),
 						/* @__PURE__ */ (0, p.jsx)(se, {
 							getHass: e,
@@ -12317,7 +12317,7 @@ function St({ onClose: e }) {
 								className: "add-text",
 								children: [/* @__PURE__ */ (0, p.jsx)("b", { children: "Radiator valve" }), /* @__PURE__ */ (0, p.jsx)("span", {
 									className: "muted small",
-									children: t ? "Pair it first (Settings → Devices & services): a Hive valve with ZHA or Zigbee2MQTT, a Sonoff TRVZB with Zigbee2MQTT. It then appears here, and you can put it in a room in the Settings tab." : "A Hive radiator valve (UK7004240), or a Sonoff TRVZB on Zigbee2MQTT."
+									children: t ? "Pair it first (Settings → Devices & services): with ZHA or Zigbee2MQTT. It then appears here, and you can put it in a room in the Settings tab." : "A Hive radiator valve (UK7004240) or a Sonoff TRVZB."
 								})]
 							}),
 							/* @__PURE__ */ (0, p.jsx)(m, { name: t ? "chevron-up" : "chevron-down" })

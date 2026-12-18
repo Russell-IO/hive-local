@@ -32,7 +32,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed, async_mock_service
 
 from custom_components.hive_local.transports import zha_valve
 from custom_components.hive_local.trv import time_attributes, zcl_time
@@ -475,3 +475,56 @@ async def test_requests_to_a_sleeping_valve_are_tried_again():
     with pytest.raises(DeliveryError):
         await send_when_awake(request, wake_wait=0)  # without a wait: the first failure stands
     assert len(calls) == 1
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_client, valve) -> None:
+    """#62 on ZHA: a Sonoff TRVZB in a room, its schedule read and written with the same ZCL
+    commands as a Hive valve's, in the TRVZB's form (each day from midnight), its own auto as the
+    room's Schedule, and its clock left to the coordinator."""
+    await hass.config.async_set_time_zone("Europe/London")
+    other = MockConfigEntry(domain="zigbee_a", title="Zigbee")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("zha", str(IEEE))}, manufacturer="SONOFF", model="TRVZB",
+        name="Sonoff valve")
+    trvzb = er.async_get(hass).async_get_or_create(
+        "climate", "zigbee_a", "sonoff-climate", device_id=device.id, suggested_object_id="sonoff_valve",
+        config_entry=other).entity_id
+    hass.states.async_set(trvzb, "heat", {"friendly_name": "Sonoff valve", "current_temperature": 19, "temperature": 20})
+    valve.device_id = device.id
+    hass_storage["hive_local.rooms"] = {"version": 1, "key": "hive_local.rooms", "data": {"rooms": [
+        {"id": "lounge", "name": "Lounge", "valves": [trvzb], "sensor": None, "receiver": "receiver"}]}}
+    set_modes = async_mock_service(hass, "climate", "set_hvac_mode")
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    rooms = hass.data["hive_local_rooms"]
+    assert rooms.valve_kind(trvzb) == "sonoff_trvzb"
+
+    await client.send_json({"id": 1, "type": "hive_local/rooms/schedule/get", "room_id": "lounge"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert msg["result"]["schedule"] == {day: DAY_READ for day in WEEK}
+    [info] = msg["result"]["valves"]
+    assert info["transport"] == "zha" and info["pushed_only"] is False and info["days"] == 7
+    assert msg["result"]["limits"]["max_transitions"] == 5
+
+    # Monday from midnight (Sunday ends at 17°), and Tuesday again, whose night now starts at 5°.
+    new = [{"time": "07:00", "setpoint": 20.5}, {"time": "22:30", "setpoint": 5}]
+    with patch("asyncio.sleep"):
+        await client.send_json({"id": 2, "type": "hive_local/rooms/schedule/set", "room_id": "lounge",
+                                "schedule": {"monday": new}})
+        msg = await client.receive_json()
+    assert msg["success"], msg
+    assert [(w["day_of_week_for_sequence"], w["num_transitions_for_sequence"], w["values"]) for w in valve.schedule_writes] == [
+        (0x02, 3, [0, 1700, 420, 2050, 1350, 500]),
+        (0x04, 5, [0, 500, *DAY[:8]]),
+    ]
+
+    # The room's Schedule is the TRVZB's own auto (not the Ally's programming mode).
+    await client.send_json({"id": 3, "type": "hive_local/rooms/mode", "room_id": "lounge", "mode": "schedule"})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"] == {"failed": []}
+    assert [dict(c.data) for c in set_modes] == [{"entity_id": trvzb, "hvac_mode": "auto"}]
+    assert valve.thermostat_writes == [] and valve.time_writes == []

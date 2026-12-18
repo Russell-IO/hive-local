@@ -375,7 +375,7 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
           </legend>
           {!candidates && !error && <span className="muted small">Loading…</span>}
           {candidates && !candidates.valves.length && (
-            <span className="muted small">No radiator valves found. Pair Hive valves with ZHA or Zigbee2MQTT, or Sonoff TRVZBs with Zigbee2MQTT, first.</span>
+            <span className="muted small">No radiator valves found. Pair Hive valves or Sonoff TRVZBs with ZHA or Zigbee2MQTT first.</span>
           )}
           <ValvePicker getHass={getHass} valves={candidates?.valves ?? []} info={info} roomName={name} thisRoom={room?.name ?? null} chosen={valves} onToggle={toggle} />
         </fieldset>
