@@ -9240,8 +9240,11 @@ function oe(e) {
 		text: t === 1 ? "The valve uses the room sensor" : "The valves use the room sensor",
 		warn: !1
 	};
-	if (e.external_sensor === "unsupported") return {
+	if (e.external_sensor === "unsupported") return e.capabilities?.includes("room_sensor") ?? !0 ? {
 		text: t === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor",
+		warn: !1
+	} : {
+		text: t === 1 ? "The valve heats to its own reading" : "The valves heat to their own readings",
 		warn: !1
 	};
 	if (e.temperature_source !== "sensor") return {

@@ -37,7 +37,11 @@ function sensorNote(room: Room): { text: string; warn: boolean } | null {
   const names = (s: string) => room.valve_states.filter((v) => v.external_sensor === s).map((v) => v.name);
   if (room.external_sensor === "off") return { text: n === 1 ? "The valve uses its own sensor" : "The valves use their own sensors", warn: false };
   if (room.external_sensor === "using") return { text: n === 1 ? "The valve uses the room sensor" : "The valves use the room sensor", warn: false };
-  if (room.external_sensor === "unsupported") return { text: n === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor", warn: false };
+  if (room.external_sensor === "unsupported") {
+    // A Sonoff TRVZB (#62) can't take the room sensor's reading yet: not a fault, just how it heats.
+    if (!(room.capabilities?.includes("room_sensor") ?? true)) return { text: n === 1 ? "The valve heats to its own reading" : "The valves heat to their own readings", warn: false };
+    return { text: n === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor", warn: false };
+  }
   if (room.temperature_source !== "sensor") return { text: "Room sensor not responding: the valves use their own", warn: true };
   if (room.external_sensor === "partly") {
     const cant = names("unsupported");
