@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.2](https://github.com/elliotwestlake/hive-local/compare/v0.17.1...v0.17.2) (2026-12-17)
+
+
+### Dependencies
+
+* bump vite from 8.4.2 to 8.4.3 in /frontend in the frontend group ([#98](https://github.com/elliotwestlake/hive-local/issues/98)) ([c462465](https://github.com/elliotwestlake/hive-local/commit/c462465baf30182d113b4c76d40c69f1361ed34c))
+
 ## [0.17.1](https://github.com/elliotwestlake/hive-local/compare/v0.17.0...v0.17.1) (2026-12-16)
 
 
