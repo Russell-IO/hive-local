@@ -10335,7 +10335,14 @@ function P({ getHass: e, room: t, showReceiver: n, limits: r, defaultMinutes: i,
 									name: "fire",
 									className: "status-icon heat"
 								})
-							] }) : b ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: ["Target ", /* @__PURE__ */ (0, p.jsx)("b", { children: b })] }) : "No target"
+							] }) : b ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [
+								"Target ",
+								/* @__PURE__ */ (0, p.jsx)("b", { children: b }),
+								t.mode !== "off" && !t.window && /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [" ", /* @__PURE__ */ (0, p.jsx)(m, {
+									name: "check-circle-outline",
+									className: "status-icon done"
+								})] })
+							] }) : "No target"
 						})
 					]
 				}), /* @__PURE__ */ (0, p.jsxs)("div", {

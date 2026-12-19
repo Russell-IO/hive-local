@@ -50,6 +50,8 @@ shot demand 900,760 "tab=Overview&demand=1"
 shot demand-sheet 900,760 "tab=Overview&demand=1&click=For%20rooms"
 shot demand-page 900,660 "tab=Overview&demand=1&open=1"
 shot demand-settings 900,760 "tab=Settings&demand=on&click=Receiver"
+# A room at its target gets the tick the heating has.
+shot room-at-target 900,760 "tab=Overview"
 shot stats 900,780 "tab=Stats"
 shot stats-cost 900,780 "tab=Stats&click=Estimated%20cost"
 shot settings 900,640 "tab=Settings"
@@ -146,7 +148,8 @@ for pr in ("settings-rooms", "settings-fixed-price", "holiday", "holiday-sheet",
            "room-boost", "room-boost-sheet", "phone-room-boost", "tidy", "tidy-done", "room-page", "room-page-schedule", "room-page-schedule-old-off", "room-page-history", "phone-room-page", "away-open",
            "onboarding-rooms", "onboarding-demand", "onboarding-tidy", "onboarding-outside", "onboarding-done", "phone-onboarding",
            "schedule-tools", "schedule-copy", "phone-schedule-tools", "schedule-versions", "schedule-profiles", "schedule-restored", "phone-schedule-profiles",
-           "window-card", "window-page", "window-drop", "window-editor", "window-editor-drop"):
+           "window-card", "window-page", "window-drop", "window-editor", "window-editor-drop",
+           "room-at-target"):
     Image.open(f"{work}/{pr}.png").convert("RGB").save(f"{docs}/screenshots/raw/{pr}.png", optimize=True)
 Image.open(f"{work}/social.png").convert("RGB").resize((1280, 640), Image.LANCZOS).save(
     f"{docs}/logo/social-preview.png", optimize=True)
