@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0](https://github.com/elliotwestlake/hive-local/compare/v0.17.2...v0.18.0) (2026-12-19)
+
+
+### New
+
+* **rooms:** sonoff trvzb valves in rooms, with schedules ([#62](https://github.com/elliotwestlake/hive-local/issues/62)) ([#101](https://github.com/elliotwestlake/hive-local/issues/101)) ([e93d691](https://github.com/elliotwestlake/hive-local/commit/e93d691f0117fc8d9bbb1ce588b79090d4a8362f))
+
+
+### Dependencies
+
+* bump the frontend group in /frontend with 2 updates ([#100](https://github.com/elliotwestlake/hive-local/issues/100)) ([10b6250](https://github.com/elliotwestlake/hive-local/commit/10b62505094d7f536c1296e26a4ec7db28bd1763))
+
 ## [0.17.2](https://github.com/elliotwestlake/hive-local/compare/v0.17.1...v0.17.2) (2026-12-17)
 
 
