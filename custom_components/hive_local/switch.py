@@ -26,7 +26,8 @@ async def async_setup_entry(
     # Away: until you're back (the holiday with no end), heating, hot water and the rooms.
     entities.append(AwaySwitch(entry, CHANNEL_HEAT if entry.runtime_data.preheat.available else entry.runtime_data.transport.channels[0]))
     if entry.runtime_data.demand.available:
-        entities += [RoomDemandSwitch(entry, CHANNEL_HEAT), RoomDemandOutsideSwitch(entry, CHANNEL_HEAT)]
+        entities += [RoomDemandSwitch(entry, CHANNEL_HEAT), RoomDemandOutsideSwitch(entry, CHANNEL_HEAT),
+                     RoomDemandManualSwitch(entry, CHANNEL_HEAT)]
     async_add_entities(entities)
 
 
@@ -104,6 +105,20 @@ class RoomDemandOutsideSwitch(_RestoredSwitch):
 
     async def _async_set(self, on: bool) -> None:
         await self._data.demand.async_set_outside_schedule(on)
+
+
+class RoomDemandManualSwitch(_RestoredSwitch):
+    """Let rooms call for heat while the heating is on Manual too (back to Manual after). Off by default."""
+
+    def __init__(self, entry: HiveConfigEntry, channel: str) -> None:
+        super().__init__(entry, channel, "room_demand_from_manual")
+
+    @property
+    def is_on(self) -> bool:
+        return self._data.demand.from_manual
+
+    async def _async_set(self, on: bool) -> None:
+        await self._data.demand.async_set_from_manual(on)
 
 
 class AwaySwitch(HiveEntity, SwitchEntity):

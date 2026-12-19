@@ -63,7 +63,7 @@ Profiles belong to one schedule: the heating's can't be applied to hot water or 
 
 The schedule only runs when the channel is on **Schedule**. The top of the Schedule tab says whether it's in use. On Manual the receiver holds one temperature (or, for hot water, stays on); on Off it stays off apart from frost protection.
 
-While heating, hot water or a room isn't following its schedule (Manual, Off or a boost), its Control tab has a **Back to schedule** button: one tap ends any boost and puts it back on the schedule, even when the boost was started from Manual. A room's only shows once a schedule has been read from or saved to its valves. Pre-heat and rooms calling for heat already are the schedule, so it doesn't show for them, and while you're away it's **I'm back** instead.
+While heating, hot water or a room isn't following its schedule (Manual, Off or a boost), its Control tab has a **Back to schedule** button: one tap ends any boost and puts it back on the schedule, even when the boost was started from Manual. A room's only shows once a schedule has been read from or saved to its valves. Pre-heat and rooms calling for heat already are the schedule, so it doesn't show for them (unless the rooms are heating from Manual), and while you're away it's **I'm back** instead.
 
 ## Frost protection
 

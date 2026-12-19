@@ -22,7 +22,8 @@
     "switch": {
       "heat_preheat": { "default": "mdi:sun-clock" },
       "heat_room_demand": { "default": "mdi:home-thermometer-outline" },
-      "heat_room_demand_outside_schedule": { "default": "mdi:calendar-remove-outline" }
+      "heat_room_demand_outside_schedule": { "default": "mdi:calendar-remove-outline" },
+      "heat_room_demand_from_manual": { "default": "mdi:hand-back-right-outline" }
     },
     "button": {
       "heat_boost": { "default": "mdi:fire" },

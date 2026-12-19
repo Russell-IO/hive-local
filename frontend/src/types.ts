@@ -62,6 +62,9 @@ export interface ChannelInfo {
 export interface DemandInfo {
   enabled: boolean;
   outside_schedule: boolean; // may heat during the schedule's "off" periods
+  from_manual: boolean; // may heat while the heating is on Manual too
+  on_manual: boolean; // its boost is running on top of Manual (it goes back to Manual)
+  manual_setpoint: number | null; // the Manual hold it goes back to, while on_manual
   active: boolean; // our boost is running now
   rooms: string[]; // the rooms it's heating for, while active
   calling: string[]; // rooms that want heat now

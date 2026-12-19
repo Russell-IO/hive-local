@@ -78,7 +78,7 @@ const STATUS = {
 
 // Rooms call for heat (#4): off by default; ?demand=on turns it on (rooms warm), ?demand=1 heats for the Bedroom.
 const DEMAND = params.get("demand");
-STATUS.e1.heat.demand = { enabled: !!DEMAND, outside_schedule: false, start_below: 0.5, stop_within: 0.2, min_on: 10, min_off: 10,
+STATUS.e1.heat.demand = { enabled: !!DEMAND, outside_schedule: false, from_manual: false, on_manual: false, manual_setpoint: null, start_below: 0.5, stop_within: 0.2, min_on: 10, min_off: 10,
   active: DEMAND === "1", rooms: DEMAND === "1" ? ["Bedroom"] : [],
   calling: DEMAND === "1" ? ["Bedroom"] : [], setpoint: DEMAND === "1" ? 22.5 : null, reason: DEMAND === "1" ? null : DEMAND ? "warm" : "off" };
 if (DEMAND === "1") STATUS.e1.heat.status = { ...STATUS.e1.heat.status, mode: "boost", boost_remaining: 24, setpoint: 22.5, heating: true };

@@ -10,7 +10,7 @@ hive_local/cancel_boost {entry_id, channel}
 hive_local/back_to_schedule {entry_id, channel}  a boost ends and Manual / Off go back to the schedule
 hive_local/target {entry_id, temperature}  like turning the thermostat dial (heating)
 hive_local/preheat {entry_id, channel?, enabled?, max_lead?}  pre-heat settings (heating only)
-hive_local/demand {entry_id, channel?, enabled?, outside_schedule?}  rooms call for heat (heating only, through its switches)
+hive_local/demand {entry_id, channel?, enabled?, outside_schedule?, from_manual?}  rooms call for heat (heating only, through its switches)
 hive_local/defaults {entry_id, channel, boost_minutes?, boost_temperature?, frost_temperature?} (through the number entities)
 hive_local/settings                                -> {"outdoor_entity", "outdoor_candidates", "gas_meter", "gas_meter_candidates", "fit", "output_kw", "output_basis", "boiler_kw", "price_source", "fixed_price", "price_candidates", "energy_price", "price", "currency"} (house-wide)
 hive_local/tidy | tidy/apply | tidy/undo      -> {receiver: [...], valves: [...], pending, undoable} (ZHA/Z2M duplicates)
@@ -380,7 +380,11 @@ async def ws_preheat(hass: HomeAssistant, connection, msg: dict[str, Any], entry
     connection.send_result(msg["id"], entry.runtime_data.preheat.as_dict())
 
 
-DEMAND_SWITCHES = {"enabled": "room_demand", "outside_schedule": "room_demand_outside_schedule"}
+DEMAND_SWITCHES = {
+    "enabled": "room_demand",
+    "outside_schedule": "room_demand_outside_schedule",
+    "from_manual": "room_demand_from_manual",
+}
 
 
 @websocket_api.websocket_command(
@@ -388,6 +392,7 @@ DEMAND_SWITCHES = {"enabled": "room_demand", "outside_schedule": "room_demand_ou
         vol.Required("type"): "hive_local/demand",
         vol.Optional("enabled"): bool,
         vol.Optional("outside_schedule"): bool,
+        vol.Optional("from_manual"): bool,
     }
     | ENTRY
     | CHANNEL

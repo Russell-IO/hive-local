@@ -3262,6 +3262,16 @@
              "boolean"
             ]
            },
+           "from_manual": {
+            "type": [
+             "boolean"
+            ]
+           },
+           "manual_setpoint": {
+            "type": [
+             "null"
+            ]
+           },
            "min_off": {
             "type": [
              "number"
@@ -3270,6 +3280,11 @@
            "min_on": {
             "type": [
              "number"
+            ]
+           },
+           "on_manual": {
+            "type": [
+             "boolean"
             ]
            },
            "outside_schedule": {
@@ -3307,8 +3322,11 @@
            "active",
            "calling",
            "enabled",
+           "from_manual",
+           "manual_setpoint",
            "min_off",
            "min_on",
+           "on_manual",
            "outside_schedule",
            "reason",
            "rooms",

@@ -45,6 +45,11 @@ The card says **Window open** (a sensor) or **Window open?** (a guess) in amber.
 
 The **On / Off** switch beside **Open windows** (on by default) is per room, and the line under it says how the room will tell. Turning it off stops Hive Local turning the valves down. A valve's own detection still works, as that's the valve's doing.
 
-## What rooms don't do yet
+## Calling for heat
 
-Rooms set the valves' targets. They don't yet ask the boiler for heat when a room is cold, or send the room sensor's reading to the valves. Both are planned.
+With **Rooms call for heat** on (Settings → Receiver, off by default), a room that's below its target, or whose valve is heating, boosts its receiver's heating for 30 minutes at a time, renewed while the room is cold. Once the rooms are warm the boost is cancelled, so it stops by itself if Home Assistant does. It never acts while the heating is Off, and being away or pre-heating comes first.
+
+It only acts while the heating is on **Schedule**, unless you allow more under it:
+
+- **Outside the schedule**: rooms can heat while the schedule has the heating off.
+- **When on Manual**: rooms can heat while the heating is on Manual. The boost aims above the Manual temperature, and when the rooms are warm the heating goes back to Manual at the same temperature. Useful when the receiver's own thermostat is warm but a room on another floor isn't.
