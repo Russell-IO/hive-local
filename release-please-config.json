@@ -8,6 +8,7 @@
   "pull-request-title-pattern": "chore(release): ${version}",
   "pull-request-header": "This release is ready when you are. Merging it tags it, publishes the GitHub release and offers it as an update in the Marketplace. Add the `pre-release` label to try it first.",
   "last-release-sha": "daafe0454895cb83a6527c541913b70fbd6c4792",
+  "changelog-type": "github",
   "changelog-sections": [
     { "type": "feat", "section": "New" },
     { "type": "fix", "section": "Fixed" },
