@@ -215,9 +215,7 @@ class RoomBoosts:
         if state is None or state.state in ("unavailable", "unknown"):
             return False
         try:
-            await self.hass.services.async_call(
-                "climate", "set_temperature", {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}, blocking=True
-            )
+            await self.rooms.async_set_valve(entity_id, temperature)
         except HomeAssistantError:
             _LOGGER.warning("Couldn't set %s to %s °C", entity_id, temperature)
             return False

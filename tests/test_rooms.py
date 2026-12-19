@@ -84,6 +84,32 @@ def test_clean_room_receivers():
 def test_is_hive_valve(model, model_id, expected):
     assert r.is_hive_valve(model, model_id) is expected
 
+@pytest.mark.parametrize("model, model_id, expected", [
+    ("TRV001", None, "hive"),
+    ("Radiator valve (UK7004240)", None, "hive"),
+    ("Zigbee thermostatic radiator valve", "TRVZB", "sonoff_trvzb"),  # Zigbee2MQTT's registry entry
+    ("TRVZB", None, "sonoff_trvzb"),
+    ("eTRV0100", None, None),
+    ("SLR2b", None, None), (None, None, None),
+])
+def test_valve_kind(model, model_id, expected):
+    assert r.valve_kind(model, model_id) == expected
+
+def test_valve_capabilities():
+    assert r.valve_capabilities("hive") == {"schedule", "room_sensor", "clock"}
+    assert r.valve_capabilities("sonoff_trvzb") == {"schedule"}  # pushed only; no room sensor yet
+    assert r.valve_capabilities(None) == set()
+
+def test_room_capabilities_are_what_every_valve_can_do():
+    assert r.room_capabilities(["hive", "hive"]) == {"schedule", "room_sensor", "clock"}
+    assert r.room_capabilities(["hive", "sonoff_trvzb"]) == {"schedule"}
+    # A valve HA no longer knows (renamed or removed) takes nothing away: only a known
+    # valve that can't do something does, as before there were other kinds.
+    assert r.room_capabilities(["hive", None]) == {"schedule", "room_sensor", "clock"}
+    assert r.room_capabilities(["sonoff_trvzb", None]) == {"schedule"}
+    assert r.room_capabilities([None]) == {"schedule", "room_sensor", "clock"}
+    assert r.room_capabilities([]) == {"schedule", "room_sensor", "clock"}
+
 def test_new_room_id_is_unique():
     ids = set()
     for _ in range(50):

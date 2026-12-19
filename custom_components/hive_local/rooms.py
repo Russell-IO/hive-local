@@ -1,8 +1,8 @@
 """Pure room helpers (no Home Assistant imports, so they're unit-testable).
 
-Rooms are house-wide. A room is a set of Hive radiator valves (their HA climate
-entities, on ZHA or Zigbee2MQTT), an optional temperature sensor, and the receiver
-(config entry) whose zone heats it:
+Rooms are house-wide. A room is a set of radiator valves (their HA climate entities: Hive
+valves and Sonoff TRVZBs, on ZHA or Zigbee2MQTT), an optional temperature sensor,
+and the receiver (config entry) whose zone heats it:
 
     {"id": "a1b2c3", "name": "Lounge", "valves": ["climate.lounge_trv"],
      "sensor": "sensor.lounge_temp", "receiver": "<entry_id>", "sensor_on_valves": true}
@@ -28,10 +28,46 @@ LOW_BATTERY = 20  # % at or below which a valve's battery is flagged
 # vendor Hive, model "Radiator valve (UK7004240)".
 HIVE_VALVE_IDS = ("TRV001", "TRV003", "UK7004240")
 
+HIVE = "hive"
+SONOFF_TRVZB = "sonoff_trvzb"  # #62: model_id "TRVZB", on ZHA or Zigbee2MQTT
+
+# Which ids in a device's model / model_id make it a room valve, per kind.
+_VALVE_IDS = {HIVE: HIVE_VALVE_IDS, SONOFF_TRVZB: ("TRVZB",)}
+
+# What only some valves can do: a weekly schedule kept on the valve (#5), the room sensor
+# pushed into it (#3) and its clock kept set. Everything else goes through its climate entity.
+SCHEDULE = "schedule"
+ROOM_SENSOR = "room_sensor"
+CLOCK = "clock"
+ALL_CAPABILITIES = frozenset({SCHEDULE, ROOM_SENSOR, CLOCK})
+# A TRVZB's schedule is only pushed (trvzb.py); the room sensor on it is to come.
+_CAPABILITIES = {HIVE: ALL_CAPABILITIES, SONOFF_TRVZB: frozenset({SCHEDULE})}
+
+
+def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
+    """Which kind of room valve a device is (HIVE, SONOFF_TRVZB), or None for anything else."""
+    text = f"{model or ''} {model_id or ''}".upper()
+    return next((kind for kind, ids in _VALVE_IDS.items() if any(i in text for i in ids)), None)
+
 
 def is_hive_valve(model: str | None, model_id: str | None = None) -> bool:
-    text = f"{model or ''} {model_id or ''}".upper()
-    return any(valve_id in text for valve_id in HIVE_VALVE_IDS)
+    return valve_kind(model, model_id) == HIVE
+
+
+def valve_capabilities(kind: str | None) -> set[str]:
+    return set(_CAPABILITIES.get(kind, ()))
+
+
+def room_capabilities(kinds: list[str | None]) -> set[str]:
+    """What every valve in a room can do.
+
+    A valve of no known kind (None: its entity renamed or its device removed in HA) takes
+    nothing away; only a known valve that can't do something (a Sonoff TRVZB, the room
+    sensor) does.
+    """
+    return set(ALL_CAPABILITIES).intersection(*(valve_capabilities(kind) for kind in kinds if kind is not None))
+
+
 NAME_MAX = 40
 
 
@@ -64,9 +100,9 @@ def clean_room(
         raise RoomError(f"Room names can be at most {NAME_MAX} characters")
     valves = list(dict.fromkeys(raw.get("valves") or []))
     if not valves:
-        raise RoomError("Pick at least one Hive radiator valve")
+        raise RoomError("Pick at least one radiator valve")
     if unknown := [v for v in valves if v not in known_valves]:
-        raise RoomError(f"Not a Hive radiator valve: {', '.join(unknown)}")
+        raise RoomError(f"Not a radiator valve Hive Local can use: {', '.join(unknown)}")
     sensor = raw.get("sensor") or None
     if sensor is not None and sensor not in known_sensors:
         raise RoomError(f"Not a temperature sensor: {sensor}")

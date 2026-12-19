@@ -1,4 +1,5 @@
-"""A Hive radiator valve on ZHA: its weekly schedule, clock and schedule mode (#5).
+"""A Hive radiator valve on ZHA: its weekly schedule, clock and schedule mode (#5); and a
+Sonoff TRVZB on ZHA (#62).
 
 Endpoint 1 has the Thermostat cluster (the same weekly schedule commands as the
 receiver) and the Time cluster. Imported only when a room's valve is on ZHA.
@@ -22,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import VALVE_READ_TIMEOUT, VALVE_WAKE_WAIT
 from ..trv import VALVE_ENDPOINT, clamp_schedule, clock_offset, clock_ok, time_attributes
+from ..trvzb import fit, unwritten, zcl_reply
 from .base import Schedule
 from .zha import read_weekly_schedule, send_when_awake, write_weekly_schedule
 
@@ -29,6 +31,8 @@ _LOGGER = logging.getLogger(__name__)
 
 TIME_ATTRS = ("time", "time_status", "time_zone", "dst_start", "dst_end", "dst_shift", "local_time")
 SCHEDULE_MODE = "programing_oper_mode"  # zigpy's spelling; bit 0 = follow the weekly schedule
+SYSTEM_MODE_AUTO = 0x01  # Thermostat system_mode: a Sonoff TRVZB follows its weekly schedule
+SYSTEM_MODE_HEAT = 0x04
 
 
 def find_valve(hass: HomeAssistant, device_id: str) -> tuple[Cluster, Cluster | None]:
@@ -134,6 +138,69 @@ class ZHAValve:
         thermostat, _time = self._clusters()
         try:
             result = await self._send(thermostat.write_attributes, {SCHEDULE_MODE: 0x01 if enabled else 0x00})
+        except (TimeoutError, ZigbeeException) as err:
+            raise HomeAssistantError(f"It didn't respond: {err}") from err
+        if failed := [r for r in result[0] if r.status != Status.SUCCESS]:
+            raise HomeAssistantError(f"It refused: {failed}")
+
+
+class ZHASonoffValve(ZHAValve):
+    """A Sonoff TRVZB on ZHA (#62): the same ZCL weekly schedule commands, its days in the TRVZB's
+    own form (trvzb.py: starting at midnight), and its own auto (Thermostat system_mode) as the
+    room's Schedule: written straight to the valve, as ZHA shows auto as heat_cool. Its clock is
+    the coordinator's business, as on Zigbee2MQTT."""
+
+    def __init__(self, hass: HomeAssistant, device_id: str, entity_id: str, week: Schedule) -> None:
+        super().__init__(hass, device_id, entity_id)
+        self.entity_id = entity_id
+        self.week = week  # the room's last known week, for what a day carries on from
+
+    async def async_read(self) -> Schedule:
+        thermostat, _time = self._clusters()
+        _days, raw = await read_weekly_schedule(thermostat, VALVE_READ_TIMEOUT, wake_wait=VALVE_WAKE_WAIT, label=self.label)
+        _LOGGER.debug("%s weekly schedule: %s", self.label, raw)
+        read: Schedule = {}
+        for reply in raw:  # parsed again, keeping a change above 32 °C (the TRVZB takes up to 35)
+            read |= zcl_reply(reply["day_of_week_for_sequence"], reply["mode_for_sequence"], reply["values"])
+        return unwritten(read, self.week)
+
+    async def async_write(self, schedule: Schedule) -> int:
+        try:
+            days = fit(schedule, self.week | schedule)
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        thermostat, _time = self._clusters()
+        return await write_weekly_schedule(thermostat, days, label=self.label, confirm=True, pad=False, wake_wait=VALVE_WAKE_WAIT)
+
+    async def async_clock(self, *, fix: bool) -> dict[str, Any]:
+        return {"offset": None, "ok": True, "set": False, "managed": "zha"}
+
+    async def async_set_setpoint(self, temperature: float, *, heat: bool) -> None:
+        """Hold temperature: written to the valve, as ZHA shows its auto as heat_cool and ignores
+        a plain temperature there. With heat, it leaves its own schedule for heat as well."""
+        thermostat, _time = self._clusters()
+        attrs = ({"system_mode": SYSTEM_MODE_HEAT} if heat else {}) | {"occupied_heating_setpoint": round(temperature * 100)}
+        try:
+            result = await self._send(thermostat.write_attributes, attrs)
+        except (TimeoutError, ZigbeeException) as err:
+            raise HomeAssistantError(f"It didn't respond: {err}") from err
+        if failed := [r for r in result[0] if r.status != Status.SUCCESS]:
+            raise HomeAssistantError(f"It refused: {failed}")
+
+    async def async_schedule_mode(self) -> bool | None:
+        thermostat, _time = self._clusters()
+        try:
+            values, _failed = await self._send(thermostat.read_attributes, ["system_mode"], allow_cache=False)
+        except (TimeoutError, ZigbeeException):
+            return None
+        value = _plain(values).get("system_mode")
+        return None if value is None else int(value) == SYSTEM_MODE_AUTO
+
+    async def async_set_schedule_mode(self, enabled: bool) -> None:
+        thermostat, _time = self._clusters()
+        mode = SYSTEM_MODE_AUTO if enabled else SYSTEM_MODE_HEAT
+        try:
+            result = await self._send(thermostat.write_attributes, {"system_mode": mode})
         except (TimeoutError, ZigbeeException) as err:
             raise HomeAssistantError(f"It didn't respond: {err}") from err
         if failed := [r for r in result[0] if r.status != Status.SUCCESS]:

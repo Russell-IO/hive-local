@@ -13,6 +13,8 @@ interface ValveRead {
   error: string | null;
   clock?: { offset: number | null; ok: boolean; set: boolean; managed?: string; error?: string };
   schedule_mode?: boolean | null;
+  /** A Sonoff TRVZB (#62) whose schedule Zigbee2MQTT has no copy of: it shows the last one sent. */
+  pushed_only?: boolean;
 }
 
 interface ValveWrite {
@@ -76,10 +78,21 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
         setValves(r.valves);
         setDiffers(r.differs);
         setLimits({ ...LIMITS, ...r.limits });
+        // Only valves that can't send a schedule back (Sonoff TRVZBs): it's the last one sent, not a read.
+        const base: typeof r & { note?: string } =
+          r.valves.length && r.valves.every((v) => v.pushed_only)
+            ? {
+                ...r,
+                complete: true,
+                note: Object.keys(r.schedule).length
+                  ? `Zigbee2MQTT has no copy of the ${r.valves.length === 1 ? "valve's" : "valves'"} schedule, so this is the last one Hive Local knows${Object.keys(r.schedule).length < 7 ? ` (${Object.keys(r.schedule).length} of 7 days)` : ""}.`
+                  : `No schedule sent to the ${r.valves.length === 1 ? "valve" : "valves"} yet: add times and Save to send one.`,
+              }
+            : r;
         // Off used to be written as 5° (the valve's lowest); now it's frost protection. Show those
         // slots at the frost temperature, as unsaved changes, so one Save moves the valves to it.
         const frost = r.limits.frost;
-        if (frost == null) return r;
+        if (frost == null) return base;
         let changed = 0;
         const edited = Object.fromEntries(
           Object.entries(r.schedule).map(([day, slots]) => [
@@ -88,8 +101,8 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
           ]),
         ) as Schedule;
         return changed
-          ? { ...r, edited, note: `Off used to keep the valves at ${LIMITS.heat_min}°; it's now frost protection, ${frost}°. Save to write the change to the valves.` }
-          : r;
+          ? { ...base, edited, note: [base.note, `Off used to keep the valves at ${LIMITS.heat_min}°; it's now frost protection, ${frost}°. Save to write the change to the valves.`].filter(Boolean).join(" ") }
+          : base;
       },
       write: async (changed) => {
         const r = await getHass().callWS<{ schedule: Schedule; failed: string[]; valves: ValveWrite[] }>({
@@ -116,6 +129,10 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
   const notes: string[] = [];
   for (const v of valves) {
     if (v.error) notes.push(`${v.name} didn't answer: ${v.error}`);
+    else if (v.pushed_only) {
+      // With other valves this shows theirs; alone, the status line says it's the last one sent.
+      if (valves.some((o) => !o.pushed_only)) notes.push(`Zigbee2MQTT has no copy of ${v.name}'s schedule. Saving sends it the days you save.`);
+    }
     else if (!v.complete) notes.push(`${v.name} sent ${v.days} of 7 days.`);
     if (v.clock && !v.clock.ok && !v.error) notes.push(`${v.name}: ${clockText(v.clock.offset)}. It's set automatically, or when you save.`);
   }

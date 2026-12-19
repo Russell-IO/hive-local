@@ -102,7 +102,7 @@ export function Settings({ getHass, devices, status, onSetup }: { getHass: () =>
 
   const roomsSummary =
     rooms == null
-      ? "Group your Hive radiator valves into rooms"
+      ? "Group your radiator valves into rooms"
       : [
           rooms.length ? plural(rooms.length, "room") : "No rooms yet",
           suggested > 0 ? `${plural(suggested, "area")} to add` : null,
@@ -165,7 +165,7 @@ export function Settings({ getHass, devices, status, onSetup }: { getHass: () =>
       )}
 
       {page === "rooms" && (
-        <SubPage title="Rooms" help="Group your Hive radiator valves into rooms. Each room then has a card on the Overview." onBack={back}>
+        <SubPage title="Rooms" help="Group your radiator valves into rooms. Each room then has a card on the Overview." onBack={back}>
           <RoomSettings getHass={getHass} rooms={rooms} receivers={receivers} suggested={suggested} />
         </SubPage>
       )}
@@ -535,7 +535,7 @@ function RoomSettings({ getHass, rooms, receivers, suggested }: { getHass: () =>
           <div className="settings-text">
             <span>{rooms?.length ? "Add rooms from your areas" : "Set up rooms from your areas"}</span>
             <span className="muted small">
-              {suggested} area{suggested === 1 ? " has" : "s have"} Hive valves that aren't in a room yet
+              {suggested} area{suggested === 1 ? " has" : "s have"} valves that aren't in a room yet
             </span>
           </div>
         </button>

@@ -475,3 +475,71 @@ async def test_requests_to_a_sleeping_valve_are_tried_again():
     with pytest.raises(DeliveryError):
         await send_when_awake(request, wake_wait=0)  # without a wait: the first failure stands
     assert len(calls) == 1
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_zha_sonoff_trvzb(hass: HomeAssistant, hass_storage, hass_ws_client, valve) -> None:
+    """#62 on ZHA: a Sonoff TRVZB in a room, its schedule read and written with the same ZCL
+    commands as a Hive valve's, in the TRVZB's form (each day from midnight), its own auto as the
+    room's Schedule, and its clock left to the coordinator."""
+    await hass.config.async_set_time_zone("Europe/London")
+    other = MockConfigEntry(domain="zigbee_a", title="Zigbee")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("zha", str(IEEE))}, manufacturer="SONOFF", model="TRVZB",
+        name="Sonoff valve")
+    trvzb = er.async_get(hass).async_get_or_create(
+        "climate", "zigbee_a", "sonoff-climate", device_id=device.id, suggested_object_id="sonoff_valve",
+        config_entry=other).entity_id
+    hass.states.async_set(trvzb, "heat", {"friendly_name": "Sonoff valve", "current_temperature": 19, "temperature": 20})
+    valve.device_id = device.id
+    valve.thermostat_attrs = {"system_mode": 0x04}  # heat
+    hass_storage["hive_local.rooms"] = {"version": 1, "key": "hive_local.rooms", "data": {"rooms": [
+        {"id": "lounge", "name": "Lounge", "valves": [trvzb], "sensor": None, "receiver": "receiver"}]}}
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    rooms = hass.data["hive_local_rooms"]
+    assert rooms.valve_kind(trvzb) == "sonoff_trvzb"
+
+    await client.send_json({"id": 1, "type": "hive_local/rooms/schedule/get", "room_id": "lounge"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert msg["result"]["schedule"] == {day: DAY_READ for day in WEEK}
+    [info] = msg["result"]["valves"]
+    assert info["transport"] == "zha" and info["pushed_only"] is False and info["days"] == 7
+    assert info["schedule_mode"] is False  # on heat
+    assert msg["result"]["limits"]["max_transitions"] == 5
+
+    # Monday from midnight (Sunday ends at 17°), and Tuesday again, whose night now starts at 5°.
+    new = [{"time": "07:00", "setpoint": 20.5}, {"time": "22:30", "setpoint": 5}]
+    with patch("asyncio.sleep"):
+        await client.send_json({"id": 2, "type": "hive_local/rooms/schedule/set", "room_id": "lounge",
+                                "schedule": {"monday": new}})
+        msg = await client.receive_json()
+    assert msg["success"], msg
+    assert [(w["day_of_week_for_sequence"], w["num_transitions_for_sequence"], w["values"]) for w in valve.schedule_writes] == [
+        (0x02, 3, [0, 1700, 420, 2050, 1350, 500]),
+        (0x04, 5, [0, 500, *DAY[:8]]),
+    ]
+
+    # The room's Schedule is the TRVZB's own auto, written to its system_mode (ZHA shows auto as
+    # heat_cool, so not through the climate entity; nor the Ally's programming mode).
+    await client.send_json({"id": 3, "type": "hive_local/rooms/mode", "room_id": "lounge", "mode": "schedule"})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"] == {"failed": []}
+    assert valve.thermostat_writes == [{"system_mode": 0x01}] and valve.time_writes == []
+
+    # On Schedule ZHA shows it as heat_cool, where a plain temperature does nothing: a room target
+    # is written to its occupied_heating_setpoint, leaving it on auto.
+    await client.send_json({"id": 4, "type": "hive_local/rooms/set_target", "room_id": "lounge", "temperature": 19.5})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["failed"] == []
+    assert valve.thermostat_writes[-1] == {"occupied_heating_setpoint": 1950}
+    # Off the Schedule, heat with it.
+    await client.send_json({"id": 5, "type": "hive_local/rooms/mode", "room_id": "lounge", "mode": "manual"})
+    assert (await client.receive_json())["success"]
+    await client.send_json({"id": 6, "type": "hive_local/rooms/set_target", "room_id": "lounge", "temperature": 21})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["failed"] == []
+    assert valve.thermostat_writes[-1] == {"system_mode": 0x04, "occupied_heating_setpoint": 2100}
