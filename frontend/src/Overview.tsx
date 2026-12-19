@@ -272,7 +272,7 @@ export function RoomCard({
             </span>
           </div>
           <span className="device-status">
-            {room.away && !boost ? <>Away <b>{room.frost ?? 12}°</b> <Icon name="bag-suitcase" className="status-icon away" /></> : room.heating ? <>Heating to <b>{target}</b> <Icon name="fire" className="status-icon heat" /></> : target ? <>Target <b>{target}</b></> : "No target"}
+            {room.away && !boost ? <>Away <b>{room.frost ?? 12}°</b> <Icon name="bag-suitcase" className="status-icon away" /></> : room.heating ? <>Heating to <b>{target}</b> <Icon name="fire" className="status-icon heat" /></> : target ? <>Target <b>{target}</b>{room.mode !== "off" && !room.window && <> <Icon name="check-circle-outline" className="status-icon done" /></>}</> : "No target"}
           </span>
         </div>
         <div className="device-row">

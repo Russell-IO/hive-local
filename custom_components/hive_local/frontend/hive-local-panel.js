@@ -8983,8 +8983,8 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	}
 	n(), t.exports = s();
 })), l = /* @__PURE__ */ e(((e) => {
-	var t = Symbol.for("react.transitional.element"), n = Symbol.for("react.fragment");
-	function r(e, n, r) {
+	var t = Symbol.for("react.transitional.element");
+	function n(e, n, r) {
 		var i = null;
 		if (r !== void 0 && (i = "" + r), n.key !== void 0 && (i = "" + n.key), "key" in n) for (var a in r = {}, n) a !== "key" && (r[a] = n[a]);
 		else r = n;
@@ -8996,7 +8996,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			props: r
 		};
 	}
-	e.Fragment = n, e.jsx = r, e.jsxs = r;
+	e.Fragment = Symbol.for("react.fragment"), e.jsx = n, e.jsxs = n;
 })), u = /* @__PURE__ */ e(((e, t) => {
 	t.exports = l();
 })), d = i(), f = c(), p = u();
@@ -10338,7 +10338,14 @@ function P({ getHass: e, room: t, showReceiver: n, limits: r, defaultMinutes: i,
 									name: "fire",
 									className: "status-icon heat"
 								})
-							] }) : b ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: ["Target ", /* @__PURE__ */ (0, p.jsx)("b", { children: b })] }) : "No target"
+							] }) : b ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [
+								"Target ",
+								/* @__PURE__ */ (0, p.jsx)("b", { children: b }),
+								t.mode !== "off" && !t.window && /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [" ", /* @__PURE__ */ (0, p.jsx)(m, {
+									name: "check-circle-outline",
+									className: "status-icon done"
+								})] })
+							] }) : "No target"
 						})
 					]
 				}), /* @__PURE__ */ (0, p.jsxs)("div", {
