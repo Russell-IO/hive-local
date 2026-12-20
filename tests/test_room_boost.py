@@ -7,7 +7,7 @@ import pytest
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-rb = importlib.import_module("hl.room_boost")
+rb = importlib.import_module("hl.rooms.room_boost")
 
 T0 = 1_800_000_000.0
 

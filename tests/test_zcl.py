@@ -9,7 +9,7 @@ import pytest
 # which needs Home Assistant).
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-z = importlib.import_module("hl.zcl")
+z = importlib.import_module("hl.protocol.zcl")
 
 # The SLR1 state from test_z2m.py, as raw ZCL attributes.
 SLR1 = {"system_mode": 0x04, "temp_setpoint_hold": 0, "temp_setpoint_hold_duration": 0,

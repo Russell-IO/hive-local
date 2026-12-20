@@ -260,7 +260,7 @@ async def test_schedule_off_holiday_and_restart(hass, mqtt_mock, freezer):
 
 @pytest.mark.freeze_time("2026-11-30 15:30:00")
 async def test_preheat_wins(hass, mqtt_mock, freezer):
-    from custom_components.hive_local.preheat import Rate
+    from custom_components.hive_local.heating.preheat import Rate
 
     t0 = datetime(2026, 11, 30, 15, 30, 0)
     entry = await setup(hass, freezer, t0)

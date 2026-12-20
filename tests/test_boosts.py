@@ -7,7 +7,7 @@ import sys
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
-_PATH = Path(__file__).parent.parent / "custom_components" / "hive_local" / "boosts.py"
+_PATH = Path(__file__).parent.parent / "custom_components" / "hive_local" / "heating" / "boosts.py"
 _spec = importlib.util.spec_from_file_location("hive_boosts", _PATH)
 boosts = importlib.util.module_from_spec(_spec)
 sys.modules["hive_boosts"] = boosts

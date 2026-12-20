@@ -5,7 +5,7 @@ import types
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-rp = importlib.import_module("hl.room_preheat")
+rp = importlib.import_module("hl.rooms.room_preheat")
 
 DAY = [{"time": "06:30", "setpoint": 20.0}, {"time": "09:00", "setpoint": 12.0}, {"time": "22:00", "setpoint": 5.0}]
 WEEK = {d: DAY for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")}
@@ -35,8 +35,8 @@ def test_judge_ignores_asleep_and_unavailable_valves():
     assert not changed and taken == {"a", "c"}
 
 
-S = importlib.import_module("hl.stats").Sample
-learn_rate = importlib.import_module("hl.preheat").learn_rate
+S = importlib.import_module("hl.stats.stats").Sample
+learn_rate = importlib.import_module("hl.heating.preheat").learn_rate
 M = 60
 
 

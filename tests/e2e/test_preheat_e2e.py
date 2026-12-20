@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.hive_local.preheat import Rate
+from custom_components.hive_local.heating.preheat import Rate
 
 TOPIC = "zigbee2mqtt/Receiver"
 DAY = [{"time": "06:30", "setpoint": 20.0}, {"time": "09:00", "setpoint": 16.0},

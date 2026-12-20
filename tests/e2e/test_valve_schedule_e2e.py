@@ -33,7 +33,7 @@ from zigpy.zcl.clusters.general import Time
 from zigpy.zcl.clusters.hvac import Thermostat
 
 from custom_components.hive_local.transports import zha_valve
-from custom_components.hive_local.trv import time_attributes, zcl_time
+from custom_components.hive_local.valves.trv import time_attributes, zcl_time
 
 IEEE = t.EUI64.convert("00:15:8d:00:01:23:45:67")
 NWK = 0x4321

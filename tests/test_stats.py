@@ -3,7 +3,7 @@ import pathlib
 import sys
 
 spec = importlib.util.spec_from_file_location(
-    "stats", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/stats.py")
+    "stats", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/stats/stats.py")
 st = importlib.util.module_from_spec(spec); sys.modules["stats"] = st; spec.loader.exec_module(st)
 S = st.Sample
 H = 3600

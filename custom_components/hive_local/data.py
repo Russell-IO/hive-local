@@ -10,16 +10,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import CHANNEL_HEAT, DEFAULT_BOOST_MINUTES, DEFAULT_BOOST_TEMP, DEFAULT_FROST_TEMP, SIGNAL_STATUS
-from .demand_controller import Demand
-from .holiday_controller import Holiday
-from .preheat_controller import Preheat
-from .room_boost_controller import DATA_ROOM_BOOSTS
-from .schedule import ScheduleError
+from .heating.demand_controller import Demand
+from .heating.holiday_controller import Holiday
+from .heating.preheat_controller import Preheat
+from .protocol.z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
+from .rooms.room_boost_controller import DATA_ROOM_BOOSTS
+from .schedules.schedule import ScheduleError
 from .transports import Transport
-from .z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
 
 if TYPE_CHECKING:
-    from .health import ReceiverHealth
+    from .health.health import ReceiverHealth
 
 
 @dataclass

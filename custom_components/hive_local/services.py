@@ -10,8 +10,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import BOOST_MIN_TEMP, CHANNEL_HEAT, CHANNEL_WATER, DOMAIN, HEAT_MAX
 from .data import HiveConfigEntry
-from .schedule import ScheduleError
-from .z2m import BOOST_MAX_MINUTES
+from .protocol.z2m import BOOST_MAX_MINUTES
+from .schedules.schedule import ScheduleError
 
 ATTR_DEVICE_ID = "device_id"
 ATTR_MINUTES = "minutes"

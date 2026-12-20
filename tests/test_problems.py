@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-p = importlib.import_module("hl.problems")
+p = importlib.import_module("hl.health.problems")
 
 T0 = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 MIN = timedelta(minutes=1)

@@ -23,7 +23,7 @@ from .const import (
 )
 from .data import HiveConfigEntry
 from .entity import HiveEntity, channels
-from .z2m import BOOST_MAX_MINUTES
+from .protocol.z2m import BOOST_MAX_MINUTES
 
 
 async def async_setup_entry(

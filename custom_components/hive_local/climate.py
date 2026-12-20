@@ -27,9 +27,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import BOOST_MIN_TEMP, CHANNEL_HEAT, HEAT_MAX, HEAT_MIN
 from .data import HiveConfigEntry
 from .entity import HiveStatusEntity
-from .room_climate import async_setup_rooms
-from .schedule import ScheduleError
-from .z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
+from .protocol.z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
+from .rooms.room_climate import async_setup_rooms
+from .schedules.schedule import ScheduleError
 
 TO_HVAC = {MODE_SCHEDULE: HVACMode.AUTO, MODE_MANUAL: HVACMode.HEAT, MODE_OFF: HVACMode.OFF}
 FROM_HVAC = {v: k for k, v in TO_HVAC.items()}

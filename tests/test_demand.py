@@ -5,7 +5,7 @@ import types
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-d = importlib.import_module("hl.demand")
+d = importlib.import_module("hl.heating.demand")
 
 MIN = 60
 DAY = [{"time": "06:30", "setpoint": 20.0}, {"time": "09:00", "setpoint": 1.0},

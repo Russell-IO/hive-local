@@ -6,8 +6,8 @@ import types
 # preheat.py imports its siblings, so load it as part of a bare package (skipping __init__.py).
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-p = importlib.import_module("hl.preheat")
-S = importlib.import_module("hl.stats").Sample
+p = importlib.import_module("hl.heating.preheat")
+S = importlib.import_module("hl.stats.stats").Sample
 M = 60
 
 DAY = [{"time": "06:30", "setpoint": 20.0}, {"time": "09:00", "setpoint": 16.0},

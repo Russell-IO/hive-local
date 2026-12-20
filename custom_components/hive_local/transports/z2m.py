@@ -13,8 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from ..const import BOOST_POLL_INTERVAL, CHANNEL_HEAT, CHANNEL_WATER, READ_TIMEOUT
-from ..schedule import DAYS, parse_z2m_reply, schedule_key, to_z2m_payloads
-from ..z2m import (
+from ..protocol.z2m import (
     MODE_BOOST,
     boost_payload,
     channel_status,
@@ -23,6 +22,7 @@ from ..z2m import (
     setpoint_payload,
     suffix,
 )
+from ..schedules.schedule import DAYS, parse_z2m_reply, schedule_key, to_z2m_payloads
 from .base import Schedule, Transport
 
 _LOGGER = logging.getLogger(__name__)

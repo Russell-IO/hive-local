@@ -21,8 +21,8 @@ from zigpy.zcl.clusters.hvac import Thermostat
 from zigpy.zcl.foundation import Status
 
 from ..const import VALVE_READ_TIMEOUT, VALVE_WAKE_WAIT
-from ..trv import VALVE_ENDPOINT, clamp_schedule, clock_offset, clock_ok, time_attributes
-from ..trvzb import fit, unwritten, zcl_reply
+from ..valves.trv import VALVE_ENDPOINT, clamp_schedule, clock_offset, clock_ok, time_attributes
+from ..valves.trvzb import fit, unwritten, zcl_reply
 from .base import Schedule
 from .zha import read_weekly_schedule, send_when_awake, write_weekly_schedule
 

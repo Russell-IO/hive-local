@@ -4,7 +4,7 @@ import pathlib
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "z2m", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/z2m.py")
+    "z2m", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/protocol/z2m.py")
 z = importlib.util.module_from_spec(spec); spec.loader.exec_module(z)
 
 # Real SLR1 state from Elliot's receiver, following its schedule.

@@ -4,7 +4,7 @@ import pathlib
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "rooms", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/rooms.py")
+    "rooms", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/rooms/rooms.py")
 r = importlib.util.module_from_spec(spec); spec.loader.exec_module(r)
 
 def valve(eid, temp=None, target=None, action="idle", battery=None, available=True):

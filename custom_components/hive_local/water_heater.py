@@ -20,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CHANNEL_WATER
 from .data import HiveConfigEntry
 from .entity import HiveStatusEntity
-from .z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
+from .protocol.z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
 
 OP_SCHEDULE = "schedule"
 OP_BOOST = "boost"

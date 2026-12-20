@@ -5,7 +5,7 @@ import types
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-h = importlib.import_module("hl.holiday")
+h = importlib.import_module("hl.heating.holiday")
 
 H = 3600
 AWAY = h.Away(until=100 * H, temperature=12.0, restore_mode="schedule", restore_setpoint=None, lease_end=10 * H)

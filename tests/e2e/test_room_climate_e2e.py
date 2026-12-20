@@ -106,7 +106,7 @@ async def test_room_climate_entity(hass, mqtt_mock, freezer, hass_ws_client):
 
     # Auto: the valves follow their own schedule (and stop when it's back on heat).
     mode = AsyncMock(return_value={"failed": []})
-    with patch("custom_components.hive_local.valve_schedule.async_set_room_schedule_mode", mode):
+    with patch("custom_components.hive_local.valves.valve_schedule.async_set_room_schedule_mode", mode):
         await hass.services.async_call("climate", "set_hvac_mode", {"entity_id": "climate.bedroom", "hvac_mode": "auto"}, blocking=True)
         assert hass.states.get("climate.bedroom").state == "auto"
         assert mode.await_args.args[2:] == (room["id"], True)

@@ -77,7 +77,7 @@ async def setup(hass, freezer):
     preheat = hass.data["hive_local_room_preheat"]
     preheat.schedule_seen(room["id"], ROOM_WEEK)
     # Learned: this room warms 2° an hour (learning itself is tested in test_preheat.py).
-    from custom_components.hive_local.preheat import Rate
+    from custom_components.hive_local.heating.preheat import Rate
 
     st = preheat._room_state(room["id"])
     st.rate, st.rate_known = Rate(2.0, 3), True

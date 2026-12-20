@@ -15,7 +15,6 @@ from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .. import boosts
 from ..const import (
     BOOST_DEADLINE_GRACE,
     BOOST_MIN_TEMP,
@@ -24,8 +23,9 @@ from ..const import (
     MANUAL_DEFAULT_TEMP,
     SIGNAL_STATUS,
 )
-from ..schedule import ScheduleError
-from ..z2m import MODE_BOOST, MODE_MANUAL, MODE_SCHEDULE
+from ..heating import boosts
+from ..protocol.z2m import MODE_BOOST, MODE_MANUAL, MODE_SCHEDULE
+from ..schedules.schedule import ScheduleError
 
 Schedule = dict[str, list[dict[str, Any]]]
 

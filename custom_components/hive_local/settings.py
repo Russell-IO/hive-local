@@ -21,10 +21,10 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import cost
 from .const import CHANNEL_HEAT, DOMAIN
 from .helpers import area_name
-from .history import async_gas_per_day, async_samples, channel_entity_id
+from .stats import cost
+from .stats.history import async_gas_per_day, async_samples, channel_entity_id
 
 _LOGGER = logging.getLogger(__name__)
 

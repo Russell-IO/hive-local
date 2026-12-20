@@ -2,7 +2,7 @@ import importlib.util
 import pathlib
 
 spec = importlib.util.spec_from_file_location(
-    "devices", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/devices.py")
+    "devices", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/protocol/devices.py")
 d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d)
 
 def dev(name, vendor="Hive", model="SLR1c", exposes=None):

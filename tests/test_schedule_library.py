@@ -4,7 +4,7 @@ import pathlib
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "schedule_library", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/schedule_library.py")
+    "schedule_library", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/schedules/schedule_library.py")
 lib = importlib.util.module_from_spec(spec); spec.loader.exec_module(lib)
 
 DAY = [{"time": "06:30", "setpoint": 20.0}, {"time": "22:00", "setpoint": 1.0}]
@@ -107,7 +107,7 @@ def test_keys():
 
 def _schedule_module():
     spec = importlib.util.spec_from_file_location(
-        "schedule", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/schedule.py")
+        "schedule", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/schedules/schedule.py")
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 

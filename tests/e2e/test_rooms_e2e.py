@@ -281,9 +281,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
         published.append((topic, json.loads(payload)))
 
     with (
-        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve"),
-        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
-        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+        patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve"),
+        patch("custom_components.hive_local.valves.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valves.valve_schedule.asyncio.sleep"),
     ):
         msg = await ws(48, type="hive_local/rooms/schedule/get", room_id=room_id)
         assert msg["success"], msg
@@ -330,9 +330,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
                        identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe654321")})
     published.clear()
     with (
-        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 2"),
-        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
-        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+        patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 2"),
+        patch("custom_components.hive_local.valves.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valves.valve_schedule.asyncio.sleep"),
     ):
         msg = await ws(63, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2])
         assert msg["success"], msg
@@ -361,19 +361,19 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     # One that can't be reached to send it is left out too, so saving again tries again.
     hass.data["hive_local_schedule_library"].seen(
         f"room/{room_id}", {"thursday": [{"time": "06:00", "setpoint": 20.0}]}, "write")
-    with patch("custom_components.hive_local.valve_schedule._async_z2m_topic", side_effect=HomeAssistantError("not in Zigbee2MQTT")):
+    with patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", side_effect=HomeAssistantError("not in Zigbee2MQTT")):
         msg = await ws(67, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2, trvzb3])
     assert not msg["success"] and "not in Zigbee2MQTT" in msg["error"]["message"]
     assert rooms._room(room_id)["valves"] == [trvzb, trvzb2]
     # Replacing the room's valves with it: they're kept, not lost with it.
-    with patch("custom_components.hive_local.valve_schedule._async_z2m_topic", side_effect=HomeAssistantError("not in Zigbee2MQTT")):
+    with patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", side_effect=HomeAssistantError("not in Zigbee2MQTT")):
         msg = await ws(68, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb3])
     assert not msg["success"] and rooms._room(room_id)["valves"] == [trvzb, trvzb2]
     # Joining the room on Manual, it's put on heat (it may have been on its own auto).
     with (
-        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 3"),
-        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
-        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+        patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 3"),
+        patch("custom_components.hive_local.valves.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valves.valve_schedule.asyncio.sleep"),
     ):
         msg = await ws(69, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, trvzb2, trvzb3])
     assert msg["success"], msg
@@ -387,9 +387,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
                        manufacturer="SONOFF", area_id=None, current=18, target=22, battery=90,
                        identifiers={("mqtt", "zigbee2mqtt_0x0ceff6fffe444444")})
     with (
-        patch("custom_components.hive_local.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 4"),
-        patch("custom_components.hive_local.valve_schedule.mqtt.async_publish", publish),
-        patch("custom_components.hive_local.valve_schedule.asyncio.sleep"),
+        patch("custom_components.hive_local.valves.valve_schedule._async_z2m_topic", return_value="zigbee2mqtt/Sonoff valve 4"),
+        patch("custom_components.hive_local.valves.valve_schedule.mqtt.async_publish", publish),
+        patch("custom_components.hive_local.valves.valve_schedule.asyncio.sleep"),
     ):
         msg = await ws(71, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[*rooms._room(room_id)["valves"], trvzb4])
     assert msg["success"], msg

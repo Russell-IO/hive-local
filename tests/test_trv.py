@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 # trv.py imports its siblings, so load it as part of a bare package (skipping __init__.py).
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-v = importlib.import_module("hl.trv")
+v = importlib.import_module("hl.valves.trv")
 
 LONDON = ZoneInfo("Europe/London")
 SYDNEY = ZoneInfo("Australia/Sydney")

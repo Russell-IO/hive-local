@@ -7,7 +7,7 @@ import pytest
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-v = importlib.import_module("hl.voice")
+v = importlib.import_module("hl.voice.voice")
 
 
 @pytest.mark.parametrize(

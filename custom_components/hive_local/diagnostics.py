@@ -15,15 +15,15 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import CONF_DEVICE_ID, DOMAIN
 from .data import HiveConfigEntry
-from .room_boost_controller import DATA_ROOM_BOOSTS
-from .room_manager import DATA_ROOMS
-from .room_preheat_controller import DATA_ROOM_PREHEAT
-from .schedule_library_store import DATA_SCHEDULE_LIBRARY
+from .rooms.room_boost_controller import DATA_ROOM_BOOSTS
+from .rooms.room_manager import DATA_ROOMS
+from .rooms.room_preheat_controller import DATA_ROOM_PREHEAT
+from .rooms.window_controller import DATA_WINDOWS
+from .schedules.schedule_library_store import DATA_SCHEDULE_LIBRARY
 from .settings import DATA_SETTINGS
 from .tidy import DATA_TIDY
-from .valve_clock_controller import DATA_VALVE_CLOCKS
-from .valve_sensor_controller import DATA_VALVE_SENSORS
-from .window_controller import DATA_WINDOWS
+from .valves.valve_clock_controller import DATA_VALVE_CLOCKS
+from .valves.valve_sensor_controller import DATA_VALVE_SENSORS
 
 TO_REDACT = {CONF_DEVICE_ID, "unique_id", "ieee", "identifiers", "connections", "serial_number"}
 

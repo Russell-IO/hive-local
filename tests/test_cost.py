@@ -5,7 +5,7 @@ import sys
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "cost", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/cost.py")
+    "cost", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/stats/cost.py")
 c = importlib.util.module_from_spec(spec); sys.modules["cost"] = c; spec.loader.exec_module(c)
 
 

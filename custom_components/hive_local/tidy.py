@@ -78,7 +78,7 @@ class Tidy:
         return out
 
     def valve_entities(self) -> list[er.RegistryEntry]:
-        from .room_manager import DATA_ROOMS  # noqa: PLC0415 - avoid an import cycle
+        from .rooms.room_manager import DATA_ROOMS  # noqa: PLC0415 - avoid an import cycle
 
         registry = er.async_get(self.hass)
         rooms = self.hass.data.get(DATA_ROOMS)

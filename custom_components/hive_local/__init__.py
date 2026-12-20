@@ -13,7 +13,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from . import intents, services, websocket
+from . import services, websocket
 from .const import (
     CHANNEL_HEAT,
     CONF_BASE_TOPIC,
@@ -30,20 +30,21 @@ from .const import (
     TRANSPORT_ZHA,
 )
 from .data import HiveConfigEntry, HiveData
-from .demand_controller import Demand
-from .health import DATA_VALVE_HEALTH, ReceiverHealth, ValveHealth
-from .holiday_controller import Holiday
-from .preheat_controller import Preheat
-from .room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
-from .room_manager import DATA_ROOMS, RoomManager
-from .room_preheat_controller import DATA_ROOM_PREHEAT, RoomPreheat
-from .schedule_library_store import DATA_SCHEDULE_LIBRARY, ScheduleLibrary
+from .health.health import DATA_VALVE_HEALTH, ReceiverHealth, ValveHealth
+from .heating.demand_controller import Demand
+from .heating.holiday_controller import Holiday
+from .heating.preheat_controller import Preheat
+from .rooms.room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
+from .rooms.room_manager import DATA_ROOMS, RoomManager
+from .rooms.room_preheat_controller import DATA_ROOM_PREHEAT, RoomPreheat
+from .rooms.window_controller import DATA_WINDOWS, Windows
+from .schedules.schedule_library_store import DATA_SCHEDULE_LIBRARY, ScheduleLibrary
 from .settings import DATA_SETTINGS, HouseSettings
 from .tidy import DATA_TIDY, Tidy
 from .transports import Transport, Z2MTransport
-from .valve_clock_controller import DATA_VALVE_CLOCKS, ValveClocks
-from .valve_sensor_controller import DATA_VALVE_SENSORS, ValveSensors
-from .window_controller import DATA_WINDOWS, Windows
+from .valves.valve_clock_controller import DATA_VALVE_CLOCKS, ValveClocks
+from .valves.valve_sensor_controller import DATA_VALVE_SENSORS, ValveSensors
+from .voice import intents
 
 _LOGGER = logging.getLogger(__name__)
 

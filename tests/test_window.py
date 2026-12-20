@@ -5,7 +5,7 @@ import types
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
-w = importlib.import_module("hl.window")
+w = importlib.import_module("hl.rooms.window")
 
 T0 = 1_800_000_000.0
 

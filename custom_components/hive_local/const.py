@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .schedule import HEAT_MAX, HEAT_MIN, WATER_OFF, WATER_ON  # noqa: F401 - re-exported; 1 °C = "off" in a schedule
+from .schedules.schedule import HEAT_MAX, HEAT_MIN, WATER_OFF, WATER_ON  # noqa: F401 - re-exported; 1 °C = "off" in a schedule
 
 DOMAIN = "hive_local"
 

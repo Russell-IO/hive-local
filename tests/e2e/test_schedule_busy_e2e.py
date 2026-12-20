@@ -20,8 +20,8 @@ async def test_no_writes_while_a_room_schedule_is_read(hass, hass_ws_client):
         return {"schedule": schedule, "commands": 1, "valves": [], "failed": []}
 
     with (
-        patch("custom_components.hive_local.valve_schedule.async_read_room", slow_read),
-        patch("custom_components.hive_local.valve_schedule.async_write_room", write),
+        patch("custom_components.hive_local.valves.valve_schedule.async_read_room", slow_read),
+        patch("custom_components.hive_local.valves.valve_schedule.async_write_room", write),
     ):
         await client.send_json({"id": 1, "type": "hive_local/rooms/schedule/get", "room_id": "lounge"})
         await started.wait()

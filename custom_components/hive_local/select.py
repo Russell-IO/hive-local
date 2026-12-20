@@ -9,8 +9,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .data import HiveConfigEntry
 from .entity import HiveStatusEntity, channels
-from .schedule import ScheduleError
-from .z2m import MODE_BOOST, MODES
+from .protocol.z2m import MODE_BOOST, MODES
+from .schedules.schedule import ScheduleError
 
 
 async def async_setup_entry(

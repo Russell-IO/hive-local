@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.helpers.llm import LLM_API_ASSIST, IntentTool, LLMContext, Tool
 
 from .const import DOMAIN
-from .intents import HANDLERS
+from .voice.intents import HANDLERS
 
 TITLES = {
     "HiveLocalBoost": "Boost heating or hot water",

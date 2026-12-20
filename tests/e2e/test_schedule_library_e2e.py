@@ -21,7 +21,7 @@ WEEK = {d: DAY for d in DAYS}
 @pytest.fixture(autouse=True)
 async def let_mqtt_settle(hass: HomeAssistant):
     # Store's delayed save runs on the real clock: save straight away.
-    with patch("custom_components.hive_local.schedule_library_store.SAVE_DELAY", 0):
+    with patch("custom_components.hive_local.schedules.schedule_library_store.SAVE_DELAY", 0):
         yield
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done()
@@ -117,8 +117,8 @@ async def test_room_versions(hass: HomeAssistant, hass_ws_client) -> None:
         return {"schedule": schedule, "commands": 2, "valves": [{"error": None}], "failed": []}
 
     with (
-        patch("custom_components.hive_local.valve_schedule.async_read_room", read),
-        patch("custom_components.hive_local.valve_schedule.async_write_room", write),
+        patch("custom_components.hive_local.valves.valve_schedule.async_read_room", read),
+        patch("custom_components.hive_local.valves.valve_schedule.async_write_room", write),
     ):
         assert (await _ws(client, type="hive_local/rooms/schedule/get", room_id="lounge"))["success"]
         assert (await _ws(client, type="hive_local/rooms/schedule/set", room_id="lounge", schedule={"friday": WARM}))["success"]

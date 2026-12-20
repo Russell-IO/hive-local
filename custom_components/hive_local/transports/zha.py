@@ -36,10 +36,9 @@ from ..const import (
     ZHA_REFRESH_DELAY,
     ZHA_REFRESH_INTERVAL,
 )
-from ..problems import thermostat_quiet
-from ..schedule import DAYS
-from ..z2m import MODE_BOOST
-from ..zcl import (
+from ..health.problems import thermostat_quiet
+from ..protocol.z2m import MODE_BOOST
+from ..protocol.zcl import (
     ALL_DAYS,
     HOLD_ATTRS,
     SEQ_MODE_HEAT,
@@ -55,6 +54,7 @@ from ..zcl import (
     schedule_commands,
     setpoint_attributes,
 )
+from ..schedules.schedule import DAYS
 from .base import Schedule, Transport
 
 _LOGGER = logging.getLogger(__name__)

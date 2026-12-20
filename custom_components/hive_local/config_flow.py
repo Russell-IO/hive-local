@@ -36,7 +36,7 @@ from .const import (
     TRANSPORT_Z2M,
     TRANSPORT_ZHA,
 )
-from .devices import hive_receivers
+from .protocol.devices import hive_receivers
 
 
 async def _async_fetch_z2m_devices(hass: HomeAssistant, base: str) -> Any:

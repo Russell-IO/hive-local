@@ -74,7 +74,7 @@ async def test_room_back_to_schedule(hass, mqtt_mock, freezer, hass_ws_client):
 
     calls.clear()
     mode = AsyncMock(return_value={"failed": []})
-    with patch("custom_components.hive_local.valve_schedule.async_set_room_schedule_mode", mode):
+    with patch("custom_components.hive_local.valves.valve_schedule.async_set_room_schedule_mode", mode):
         await client.send_json({"id": 2, "type": "hive_local/rooms/back_to_schedule", "room_id": room["id"]})
         msg = await client.receive_json()
     assert msg["success"], msg
