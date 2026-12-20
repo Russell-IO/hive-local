@@ -468,3 +468,106 @@ async def test_dial_up_then_app_down(hass, mqtt_mock, freezer, down_after):
         await tick(hass, freezer, t0 + timedelta(minutes=11, seconds=5))
     assert sets(mqtt_mock) == [BACK_TO_SCHEDULE]
     assert demand.run is None
+
+
+MANUAL = {**SCHEDULE, "temperature_setpoint_hold": True, "occupied_heating_setpoint": 20, "local_temperature": 20.6}
+BACK_TO_MANUAL = {"system_mode": "heat", "temperature_setpoint_hold": 1, "occupied_heating_setpoint": 20}
+FROM_MANUAL = "switch.receiver_rooms_can_heat_when_on_manual"
+
+
+@pytest.mark.freeze_time("2026-11-30 23:00:00")  # the schedule has the heating off from 22:30
+async def test_rooms_can_heat_when_on_manual(hass, mqtt_mock, freezer, hass_ws_client):
+    t0 = datetime(2026, 11, 30, 23, 0, 0)
+    entry = await setup(hass, freezer, t0)
+    demand = entry.runtime_data.demand
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "hive_local/demand", "entry_id": entry.entry_id, "enabled": True})
+    assert (await client.receive_json())["success"]
+    # On Manual at 20°, its own thermostat satisfied, while the bedroom wants 21°.
+    valve(hass, 18.0, target=21.0)
+    await report(hass, MANUAL)
+
+    # Off by default: Manual is left alone, as before.
+    assert hass.states.get(FROM_MANUAL).state == "off"
+    await tick(hass, freezer, t0 + timedelta(minutes=1))
+    assert sets(mqtt_mock) == []
+    assert demand.as_dict()["reason"] == "mode"
+
+    # On: a 30 min boost (the schedule's off period doesn't count on Manual), above the
+    # Manual setpoint and the receiver's reading.
+    await client.send_json({"id": 2, "type": "hive_local/demand", "entry_id": entry.entry_id, "from_manual": True})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    await hass.async_block_till_done()
+    assert hass.states.get(FROM_MANUAL).state == "on"
+    assert msg["result"]["from_manual"] is True
+    assert sets(mqtt_mock) == [boost(30, 22.0)]
+    await report(hass, boosting(22))
+    assert demand.is_active and demand.as_dict()["on_manual"] is True
+    assert demand.as_dict()["manual_setpoint"] == 20  # what the panel shows and adjusts
+    assert not demand.owns_boost()  # pre-heat (a schedule thing) may not take it over
+    climate = hass.states.get("climate.receiver_heating")
+    assert climate.state == "heat" and climate.attributes["temperature"] == 20  # still Manual underneath
+    # Choosing Manual again (it's shown selected) keeps it as it is, not a hold at the boost's 22°.
+    mqtt_mock.async_publish.reset_mock()
+    await entry.runtime_data.async_set_mode("heat", "manual")
+    assert sets(mqtt_mock) == []
+
+    # Warm: back to Manual at its own setpoint.
+    mqtt_mock.async_publish.reset_mock()
+    valve(hass, 20.9, target=21.0)
+    await tick(hass, freezer, t0 + timedelta(minutes=12))
+    assert sets(mqtt_mock) == [BACK_TO_MANUAL]
+    await report(hass, MANUAL)
+    assert demand.run is None
+
+    # Cold again later: choosing Schedule while it runs from Manual does go to the schedule.
+    valve(hass, 18.0, target=21.0)
+    await tick(hass, freezer, t0 + timedelta(minutes=25))
+    assert sets(mqtt_mock)[-1] == boost(30, 22.0)
+    await report(hass, boosting(22))
+    mqtt_mock.async_publish.reset_mock()
+    await tick(hass, freezer, t0 + timedelta(minutes=26))
+    await entry.runtime_data.async_set_mode("heat", "schedule")
+    assert sets(mqtt_mock) == [BACK_TO_SCHEDULE]
+    await report(hass, {**SCHEDULE, "occupied_heating_setpoint": 1})
+    assert demand.run is None and not demand.suppressed  # handed over, not "someone stopped it"
+
+    # Turning the switch off mid-way ends it, back to Manual.
+    await report(hass, MANUAL)
+    valve(hass, 18.0, target=21.0)
+    await tick(hass, freezer, t0 + timedelta(minutes=40))
+    assert sets(mqtt_mock)[-1] == boost(30, 22.0)
+    await report(hass, boosting(22))
+    mqtt_mock.async_publish.reset_mock()
+    await tick(hass, freezer, t0 + timedelta(minutes=41))
+    await hass.services.async_call("switch", "turn_off", {"entity_id": FROM_MANUAL}, blocking=True)
+    await hass.async_block_till_done()
+    assert sets(mqtt_mock) == [BACK_TO_MANUAL]
+    await report(hass, MANUAL)
+    assert demand.run is None
+
+    # Turned off before the receiver has even reported the boost: let go, not renewed (the
+    # boost ends by itself within 30 min).
+    await hass.services.async_call("switch", "turn_on", {"entity_id": FROM_MANUAL}, blocking=True)
+    await tick(hass, freezer, t0 + timedelta(minutes=52))
+    assert sets(mqtt_mock)[-1] == boost(30, 22.0)
+    mqtt_mock.async_publish.reset_mock()
+    await hass.services.async_call("switch", "turn_off", {"entity_id": FROM_MANUAL}, blocking=True)
+    await hass.async_block_till_done()
+    assert demand.run is None
+    await report(hass, boosting(22))
+    await tick(hass, freezer, t0 + timedelta(minutes=65))
+    assert sets(mqtt_mock) == []
+    await report(hass, MANUAL)
+
+    # Off never calls for heat.
+    await hass.services.async_call("switch", "turn_on", {"entity_id": FROM_MANUAL}, blocking=True)
+    await report(hass, {**SCHEDULE, "system_mode": "off", "temperature_setpoint_hold": 0})
+    mqtt_mock.async_publish.reset_mock()
+    await tick(hass, freezer, t0 + timedelta(minutes=80))
+    assert sets(mqtt_mock) == []
+
+    await client.close()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

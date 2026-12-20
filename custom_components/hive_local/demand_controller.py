@@ -58,6 +58,7 @@ class Demand:
         # Settings (switches and numbers, restored by them).
         self.enabled = False
         self.outside_schedule = False
+        self.from_manual = False
         self.start_below = d.START_BELOW
         self.stop_within = d.STOP_WITHIN
         self.min_on = d.MIN_ON
@@ -129,6 +130,13 @@ class Demand:
 
     async def async_set_outside_schedule(self, allowed: bool) -> None:
         self.outside_schedule = allowed
+        self._notify()
+        self._evaluate()
+
+    async def async_set_from_manual(self, allowed: bool) -> None:
+        self.from_manual = allowed
+        if not allowed and self.run is not None and self.transport.resume_mode(CHANNEL_HEAT) == MODE_MANUAL:
+            await self._async_end("not allowed on Manual any more")  # back to Manual, seen yet or not
         self._notify()
         self._evaluate()
 
@@ -232,6 +240,23 @@ class Demand:
         mode, setpoint = self.transport.resume_state(CHANNEL_HEAT)
         return setpoint if mode == MODE_SCHEDULE else None
 
+    def _manual_setpoint(self, status: dict[str, Any]) -> float | None:
+        """The Manual hold's setpoint when rooms may heat from Manual and the heating is on it
+        (or our boost will go back to it); None otherwise. Someone else's boost doesn't count."""
+        if not self.from_manual:
+            return None
+        if status.get("mode") == MODE_MANUAL:
+            return status.get("setpoint")
+        mode, setpoint = self.transport.resume_state(CHANNEL_HEAT)
+        if self.run is not None and status.get("mode") == MODE_BOOST and mode == MODE_MANUAL:
+            return setpoint
+        return None
+
+    @property
+    def on_manual(self) -> bool:
+        """Our boost is running on top of Manual (cancelling it goes back to Manual)."""
+        return self.is_active and self.transport.resume_mode(CHANNEL_HEAT) == MODE_MANUAL
+
     def _until_off(self) -> int | None:
         now = dt_util.now()
         return d.minutes_until_off(self.preheat.schedule, weekday=now.weekday(), minute=now.hour * 60 + now.minute)
@@ -254,8 +279,16 @@ class Demand:
         return self._ours(self.transport.status(CHANNEL_HEAT)) and self._blocked() is None
 
     def owns_boost(self) -> bool:
-        """For pre-heat: the boost running now is ours, so it may start over it."""
-        return self.is_active
+        """For pre-heat: the boost running now is ours, so it may start over it (not on Manual,
+        where there's no schedule to pre-heat for)."""
+        return self.is_active and not self.on_manual
+
+    @callback
+    def hand_over(self) -> None:
+        """The heating is being put on the schedule from under our boost on Manual: let it go
+        quietly, so the change isn't taken for someone stopping us."""
+        if self.on_manual:
+            self._release("back to the schedule")
 
     # -- watching ------------------------------------------------------------------
 
@@ -370,6 +403,11 @@ class Demand:
         schedule_off = scheduled is not None and scheduled <= HEAT_MIN
         lease = d.lease_minutes(self._until_off(), self.outside_schedule)
         mode = status.get("mode")
+        if (manual := self._manual_setpoint(status)) is not None:
+            # Allowed from Manual: the hold is what it aims for, and the schedule doesn't apply.
+            scheduled, schedule_off, lease = manual, False, d.LEASE_MINUTES
+            if mode == MODE_MANUAL:
+                mode = MODE_SCHEDULE
         if forced:
             # A room boost is asked for: any time of day, from Manual as well, without the minimum off.
             lease = d.lease_minutes(self._until_off(), True)
@@ -390,7 +428,7 @@ class Demand:
             suppressed=self.suppressed,
             lease=lease,
         )
-        self.reason = self._why(verdict, status, schedule_off, now)
+        self.reason = self._why(verdict, status, mode, schedule_off)
         setpoint = d.boost_setpoint(self.calling or needs, scheduled, status.get("current_temperature"))
         if verdict == d.START and now < self._hold_until:
             self.reason = "waiting"  # a heating boost was just sent; the next check sees it
@@ -410,7 +448,7 @@ class Demand:
             why = "the schedule is off" if schedule_off else "the rooms are warm"
             self.hass.async_create_task(self._async_end(why))
 
-    def _why(self, verdict: str, status: dict[str, Any], schedule_off: bool, now: float) -> str | None:
+    def _why(self, verdict: str, status: dict[str, Any], mode: str | None, schedule_off: bool) -> str | None:
         """Why nothing's happening (None while we're asking for heat)."""
         if verdict in (d.START, d.KEEP):
             return None
@@ -418,7 +456,7 @@ class Demand:
             return "warm" if self.needs else "no_rooms"
         if self.suppressed:
             return "stopped"
-        if status.get("mode") != MODE_SCHEDULE:
+        if mode != MODE_SCHEDULE:
             return "mode"
         if schedule_off and not self.outside_schedule:
             return "schedule_off"
@@ -506,6 +544,9 @@ class Demand:
         return {
             "enabled": self.enabled,
             "outside_schedule": self.outside_schedule,
+            "from_manual": self.from_manual,
+            "on_manual": self.on_manual,
+            "manual_setpoint": self.transport.resume_state(CHANNEL_HEAT)[1] if self.on_manual else None,
             "active": self.is_active,
             "rooms": self.rooms_heating() or [],
             "calling": [n.room for n in self.calling],

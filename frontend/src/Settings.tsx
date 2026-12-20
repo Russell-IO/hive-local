@@ -621,7 +621,7 @@ const DEMAND_REASON: Record<string, string> = {
   warm: "On. The rooms are warm.",
   no_rooms: "On, but no room has recent valve readings.",
   stopped: "Stopped for now: it starts again once the rooms are warm.",
-  mode: "On. It only acts while the heating is on Schedule.",
+  mode: "On. It only acts while the heating is on Schedule (or Manual, if allowed below).",
   schedule_off: "On. The schedule has the heating off now.",
   heating: "On. The receiver is already heating.",
   holiday: "On, but not while you're away.",
@@ -637,7 +637,7 @@ export function DemandRows({ getHass, device, info }: { getHass: () => Hass; dev
     : info.active
       ? `On. Heating for ${roomsLabel(info.rooms)} now.`
       : DEMAND_REASON[info.reason ?? ""] ?? "On.";
-  const onOff = (value: boolean, field: "enabled" | "outside_schedule", label: string) => (
+  const onOff = (value: boolean, field: "enabled" | "outside_schedule" | "from_manual", label: string) => (
     <div className="segmented" role="radiogroup" aria-label={label}>
       {[true, false].map((on) => (
         <button
@@ -671,6 +671,16 @@ export function DemandRows({ getHass, device, info }: { getHass: () => Hass; dev
             <span className="muted small">Rooms can heat while the schedule has the heating off. Never while the heating is Off.</span>
           </div>
           <div className="settings-controls">{onOff(info.outside_schedule, "outside_schedule", "Outside the schedule")}</div>
+        </div>
+      )}
+      {info.enabled && (
+        <div className="settings-row">
+          <span className="device-icon"><Icon name="hand-back-right-outline" /></span>
+          <div className="settings-text">
+            <span>When on Manual</span>
+            <span className="muted small">Rooms can heat while the heating is on Manual, and it goes back to Manual after. Never while the heating is Off.</span>
+          </div>
+          <div className="settings-controls">{onOff(info.from_manual, "from_manual", "When on Manual")}</div>
         </div>
       )}
       {result?.kind === "error" && <div className="status error">{result.text}</div>}

@@ -108,6 +108,9 @@ class HiveClimate(HiveStatusEntity, ClimateEntity):
         if not self._status or self._status["mode"] == MODE_OFF:
             return None
         setpoint = self._status["setpoint"]
+        if self._data.demand.on_manual:
+            # Rooms heating from Manual: show the hold underneath, which a change here sets.
+            setpoint = self._data.transport.resume_state(self._channel)[1]
         if not isinstance(setpoint, (int, float)):
             return None
         # Hive reports 1°C during a schedule "off" period, when the thermostat really

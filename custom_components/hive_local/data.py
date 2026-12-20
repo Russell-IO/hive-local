@@ -91,9 +91,11 @@ class HiveData:
         status = self.transport.status(channel)
         if not status:
             raise ScheduleError("The receiver hasn't reported yet")
-        if channel == CHANNEL_HEAT and (self.preheat.is_active or self.demand.is_active):
+        if channel == CHANNEL_HEAT and (self.preheat.is_active or (self.demand.is_active and not self.demand.on_manual)):
             return
         mode = status["mode"]
+        if channel == CHANNEL_HEAT:
+            self.demand.hand_over()
         if mode == MODE_BOOST:
             # One write, whatever the boost would have gone back to.
             await self.async_cancel_boost(channel, to_schedule=True)
@@ -111,8 +113,12 @@ class HiveData:
         """Schedule | manual | off, from the panel, the climate entity or the mode select."""
         if channel == CHANNEL_HEAT and mode == MODE_SCHEDULE and self.preheat.is_active:
             return  # a pre-heat is the schedule starting early: ending it would skip that change
-        if channel == CHANNEL_HEAT and mode == MODE_SCHEDULE and self.demand.is_active:
+        if channel == CHANNEL_HEAT and mode == MODE_SCHEDULE and self.demand.is_active and not self.demand.on_manual:
             return  # rooms calling for heat is part of following the schedule (Stop ends it)
+        if channel == CHANNEL_HEAT and mode == MODE_MANUAL and setpoint is None and self.demand.on_manual:
+            return  # already Manual underneath: holding now would keep the rooms' boost temperature
+        if channel == CHANNEL_HEAT and mode == MODE_SCHEDULE:
+            self.demand.hand_over()
         await self.transport.async_set_mode(channel, mode, setpoint)
 
     async def async_set_target(self, channel: str, temperature: float) -> None:

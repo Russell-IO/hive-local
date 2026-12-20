@@ -162,7 +162,7 @@ function QuickActions({ getHass, devices, status, rooms }: { getHass: () => Hass
   const offSchedule = devices.flatMap((d) =>
     // Channels on holiday are left to "End holiday".
     // Rooms calling for heat and pre-heat are the schedule, so they're left alone too.
-    d.channels.filter((c) => { const i = status[d.entry_id]?.[c]; const m = i?.status?.mode; return m && m !== "schedule" && !i?.holiday && !i?.demand?.active && !i?.preheat?.active_for; }).map((c) => ({ d, c })),
+    d.channels.filter((c) => { const i = status[d.entry_id]?.[c]; const m = i?.status?.mode; return m && m !== "schedule" && !i?.holiday && !(i?.demand?.active && !i.demand.on_manual) && !i?.preheat?.active_for; }).map((c) => ({ d, c })),
   );
   // Rooms: a boost ends and Manual or Off goes back to the valves' schedule, but only where one
   // is known to be on them (a valve never given one has the factory's). Away is left to "I'm back".
@@ -341,7 +341,9 @@ export function ChannelCard({
   // Hive reports 1°C during a schedule "off" period, when the thermostat holds its
   // frost-protection temperature (set in HA to match), so show that instead.
   const frostPeriod = !water && s?.setpoint != null && s.setpoint <= 1;
-  const target = water || s?.setpoint == null ? null : frostPeriod ? info?.frost_temperature ?? null : s.setpoint;
+  // Rooms heating from Manual: the hold underneath is what the target shows and changes.
+  const manualHold = info?.demand?.on_manual ? info.demand.manual_setpoint : null;
+  const target = water || s?.setpoint == null ? null : manualHold ?? (frostPeriod ? info?.frost_temperature ?? null : s.setpoint);
 
   const modes: { id: Exclude<Mode, "boost">; label: string }[] = [
     { id: "schedule", label: "Schedule" },
@@ -388,7 +390,7 @@ export function ChannelCard({
 
   // While away the heating is a boost underneath (the holiday's fail-safe); it's shown as Away.
   const holidayHold = !!info?.holiday?.holding;
-  const targetLabel = !s ? "" : holidayHold ? "Away at" : s.mode === "boost" ? "Boost to" : frostPeriod && pending == null ? "Frost" : s.mode === "manual" ? "Hold at" : "Target";
+  const targetLabel = !s ? "" : holidayHold ? "Away at" : manualHold != null ? "Hold at" : s.mode === "boost" ? "Boost to" : frostPeriod && pending == null ? "Frost" : s.mode === "manual" ? "Hold at" : "Target";
 
   const boosting = s?.mode === "boost" && !holidayHold;
   // A pre-heat is a boost underneath (it ends at the scheduled time), but it's the schedule starting early.
@@ -396,6 +398,8 @@ export function ChannelCard({
   const preheating = preheatFor != null;
   // Rooms calling for heat: a short boost underneath, renewed while a room is cold; still the schedule.
   const demandFor = boosting && !preheating && info?.demand?.active ? roomsLabel(info.demand.rooms) : null;
+  // ...unless it was started from Manual: then it goes back to Manual, which stays selected.
+  const demandManual = demandFor != null && !!info?.demand?.on_manual;
   let status: ReactNode = "Waiting for the receiver…";
   if (s) {
     if (s.mode === "off") status = "Off";
@@ -454,7 +458,7 @@ export function ChannelCard({
           <div className="target-text">
             <span className="target-label">{targetLabel || "Target"}</span>
             <span className="muted small">
-              {!s ? "" : holidayHold && holiday ? (holiday.until ? `While you're away, until ${formatUntil(holiday.until)}` : "While you're away") : s.mode === "off" ? "Turn the heating on to set a target" : s.mode === "schedule" ? "Until the next scheduled change" : s.mode === "boost" ? "Keeps the boost time left" : "Held until you change it"}
+              {!s ? "" : holidayHold && holiday ? (holiday.until ? `While you're away, until ${formatUntil(holiday.until)}` : "While you're away") : s.mode === "off" ? "Turn the heating on to set a target" : s.mode === "schedule" ? "Until the next scheduled change" : manualHold != null ? "Held until you change it" : s.mode === "boost" ? "Keeps the boost time left" : "Held until you change it"}
             </span>
           </div>
           <div className="target-control">
@@ -479,9 +483,9 @@ export function ChannelCard({
         </div>
       )}
 
-      {s && !holiday && !preheating && !demandFor && s.mode !== "schedule" && (
+      {s && !holiday && !preheating && (!demandFor || demandManual) && s.mode !== "schedule" && (
         <BackToSchedule
-          text={boosting ? "Boosting instead of your schedule" : "Your schedule isn't being used"}
+          text={boosting && !demandFor ? "Boosting instead of your schedule" : "Your schedule isn't being used"}
           busy={busy}
           onClick={() => send({ type: "hive_local/back_to_schedule" }, "Following the schedule")}
         />
@@ -491,7 +495,7 @@ export function ChannelCard({
         {modes.map((m) => (
           <button
             key={m.id}
-            className={s?.mode === m.id || ((preheating || demandFor) && m.id === "schedule") ? "on" : ""}
+            className={s?.mode === m.id || ((preheating || (demandFor && !demandManual)) && m.id === "schedule") || (demandManual && m.id === "manual") ? "on" : ""}
             disabled={busy || !s}
             onClick={() =>
               send({ type: "hive_local/mode", mode: m.id }, m.id === "schedule" ? "Following the schedule" : m.label)
@@ -515,6 +519,7 @@ export function ChannelCard({
           boosting={boosting}
           preheatFor={preheatFor}
           demandFor={demandFor}
+          demandManual={demandManual}
           remaining={s?.boost_remaining ?? null}
           boostTarget={boosting ? s?.setpoint ?? null : null}
           defaultMinutes={defaultMinutes}
@@ -523,7 +528,7 @@ export function ChannelCard({
           clampTemp={clampTemp}
           busy={busy}
           onBoost={boost}
-          onStop={() => send({ type: "hive_local/cancel_boost" }, demandFor ? "Back to the schedule" : "Boost cancelled").then(() => setSheet(false))}
+          onStop={() => send({ type: "hive_local/cancel_boost" }, demandFor ? (demandManual ? "Back to Manual" : "Back to the schedule") : "Boost cancelled").then(() => setSheet(false))}
           onClose={() => setSheet(false)}
         />
       )}
@@ -539,6 +544,7 @@ function BoostSheet({
   boosting,
   preheatFor,
   demandFor,
+  demandManual,
   remaining,
   boostTarget,
   defaultMinutes,
@@ -558,6 +564,8 @@ function BoostSheet({
   preheatFor: string | null;
   /** "Bedroom" while this boost is rooms calling for heat. */
   demandFor?: string | null;
+  /** That boost goes back to Manual, not the schedule. */
+  demandManual?: boolean;
   remaining: number | null;
   boostTarget: number | null;
   defaultMinutes: number;
@@ -593,7 +601,7 @@ function BoostSheet({
               {preheatFor
                 ? `Warming up${boostTarget != null ? ` to ${boostTarget}°` : ""} for ${preheatFor}, when your schedule changes`
                 : demandFor
-                ? `Heating for ${demandFor} until warm, then back to your schedule`
+                ? `Heating for ${demandFor} until warm, then back to ${demandManual ? "Manual" : "your schedule"}`
                 : <>
                     {remaining != null ? `${formatMinutes(remaining)} left` : "Boosting"}
                     {!water && boostTarget != null ? ` · to ${boostTarget}°` : ""}

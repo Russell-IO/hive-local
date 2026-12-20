@@ -142,6 +142,9 @@
       "heat_room_demand_outside_schedule": {
         "name": "Rooms can heat outside the schedule"
       },
+      "heat_room_demand_from_manual": {
+        "name": "Rooms can heat when on Manual"
+      },
       "away": {
         "name": "Away"
       }

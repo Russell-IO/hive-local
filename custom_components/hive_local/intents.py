@@ -174,7 +174,7 @@ class ScheduleHandler(intent.IntentHandler):
                 away.append(target.name)
                 continue
             # Rooms calling for heat is the schedule topped up, as in the panel.
-            if mode in (None, MODE_SCHEDULE) or (target.channel == CHANNEL_HEAT and target.data.demand.is_active):
+            if mode in (None, MODE_SCHEDULE) or (target.channel == CHANNEL_HEAT and target.data.demand.is_active and not target.data.demand.on_manual):
                 continue
             try:
                 if mode == MODE_BOOST:
