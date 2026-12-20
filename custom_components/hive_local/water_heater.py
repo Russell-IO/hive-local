@@ -40,7 +40,9 @@ async def async_setup_entry(
 class HiveWaterHeater(HiveStatusEntity, WaterHeaterEntity):
     _attr_operation_list = list(TO_OP.values())
     _attr_supported_features = WaterHeaterEntityFeature.OPERATION_MODE | WaterHeaterEntityFeature.ON_OFF
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    # HA before 2026.12 reads the old name; providing both in one class keeps 2026.12+ quiet (#112).
+    _attr_temperature_unit = _attr_native_temperature_unit
 
     def __init__(self, entry: HiveConfigEntry) -> None:
         super().__init__(entry, CHANNEL_WATER, "water_heater")

@@ -54,7 +54,7 @@ class HiveClimate(HiveStatusEntity, ClimateEntity):
         | ClimateEntityFeature.TURN_ON
         | ClimateEntityFeature.TURN_OFF
     )
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_min_temp = BOOST_MIN_TEMP
     _attr_max_temp = HEAT_MAX
@@ -100,11 +100,11 @@ class HiveClimate(HiveStatusEntity, ClimateEntity):
         return PRESET_AWAY if self._channel in self._data.holiday.away else PRESET_NONE
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return self._status["current_temperature"] if self._status else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         if not self._status or self._status["mode"] == MODE_OFF:
             return None
         setpoint = self._status["setpoint"]
@@ -116,6 +116,11 @@ class HiveClimate(HiveStatusEntity, ClimateEntity):
         if setpoint <= HEAT_MIN:
             return self._data.boost_defaults(self._channel).frost
         return max(setpoint, BOOST_MIN_TEMP)
+
+    # HA before 2026.12 reads the old names; providing both in one class keeps 2026.12+ quiet (#112).
+    _attr_temperature_unit = _attr_native_temperature_unit
+    current_temperature = native_current_temperature
+    target_temperature = native_target_temperature
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Like turning the thermostat dial.

@@ -89,7 +89,7 @@ class RoomClimate(ClimateEntity):
         | ClimateEntityFeature.TURN_OFF
     )
     _attr_preset_modes = [PRESET_NONE, PRESET_BOOST]
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_min_temp = VALVE_MIN
     _attr_max_temp = VALVE_MAX
@@ -150,11 +150,11 @@ class RoomClimate(ClimateEntity):
         return PRESET_BOOST if self._boosts.get(self._room_id) else PRESET_NONE
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return self._summary().get("current_temperature")
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         if boost := self._boosts.get(self._room_id):
             return boost.temperature
         if self.hvac_mode == HVACMode.OFF:
@@ -167,6 +167,11 @@ class RoomClimate(ClimateEntity):
             return summary["target"]
         spread = summary.get("target_range")
         return spread[1] if spread else None
+
+    # HA before 2026.12 reads the old names; providing both in one class keeps 2026.12+ quiet (#112).
+    _attr_temperature_unit = _attr_native_temperature_unit
+    current_temperature = native_current_temperature
+    target_temperature = native_target_temperature
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
