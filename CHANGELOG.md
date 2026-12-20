@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.19.0 (2026-12-20)
+
+<!-- Release notes generated using configuration in .github/release.yml at v0.19.0 -->
+
+## What's Changed
+* fix(rooms): away turned off mid-way no longer leaves rooms off (#109) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/110
+* docs(readme): thank contributors and issue reporters by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/111
+* fix: use home assistant's native temperature api (#112) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/113
+* fix(zha): pick up hive thermostats found after start, and say how to check the red light fix (#115) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/117
+* feat(rooms): let rooms call for heat while the heating is on manual (#107) by @Russell-IO in https://github.com/elliotwestlake/hive-local/pull/108
+* docs(readme): list russell-io once in the acknowledgements by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/119
+* fix: stop home assistant's async_get_device deprecation warning (#114) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/118
+* refactor: lint with ruff, remove dead code and share repeated helpers by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/116
+
+
+**Full Changelog**: https://github.com/elliotwestlake/hive-local/compare/v0.18.0...v0.19.0
+
 ## [0.18.0](https://github.com/elliotwestlake/hive-local/compare/v0.17.2...v0.18.0) (2026-12-19)
 
 
