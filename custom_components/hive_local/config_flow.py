@@ -7,7 +7,6 @@ import json
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.core import HomeAssistant, callback

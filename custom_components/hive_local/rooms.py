@@ -50,10 +50,6 @@ def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
     return next((kind for kind, ids in _VALVE_IDS.items() if any(i in text for i in ids)), None)
 
 
-def is_hive_valve(model: str | None, model_id: str | None = None) -> bool:
-    return valve_kind(model, model_id) == HIVE
-
-
 def valve_capabilities(kind: str | None) -> set[str]:
     return set(_CAPABILITIES.get(kind, ()))
 

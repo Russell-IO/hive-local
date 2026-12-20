@@ -5,8 +5,8 @@ Heating is held with a renewed boost (the fail-safe), hot water is off.
 import json
 from datetime import datetime, timedelta
 
-from homeassistant.util import dt as dt_util
 import pytest
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_mqtt_message,

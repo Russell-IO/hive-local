@@ -1,4 +1,6 @@
-import importlib.util, pathlib, sys
+import importlib.util
+import pathlib
+import sys
 
 spec = importlib.util.spec_from_file_location(
     "stats", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/stats.py")

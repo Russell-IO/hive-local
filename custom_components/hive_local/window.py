@@ -25,6 +25,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .valve_entities import matches as entity_matches
+
 OPEN_DELAY = 60  # s a window sensor must stay open before the room is turned down
 DROP = 1.5  # °C ...
 DROP_WITHIN = 5 * 60  # ... within this many seconds counts as a window opened
@@ -52,15 +54,8 @@ _VALVE_CLOSED = {"closed", "quarantine", "maybe", "hold"}
 
 def entity_role(domain: str, unique_id: str | None, translation_key: str | None, entity_id: str) -> str | None:
     """Which part an entity on a valve's device plays: STATE (sensor), FEATURE (switch) or None."""
-    unique_id = (unique_id or "").lower().removesuffix("_zigbee2mqtt")
-    object_id = entity_id.split(".", 1)[-1].lower()
-
     def matches(keys: tuple[str, ...], translations: tuple[str, ...]) -> bool:
-        return (
-            translation_key in translations
-            or any(unique_id.endswith((f"-{k}", f"_{k}")) or unique_id == k for k in keys)
-            or any(object_id.endswith(k) for k in keys)
-        )
+        return entity_matches(unique_id, translation_key, entity_id, keys, translations)
 
     if domain == "sensor" and matches(_STATE_KEYS, _STATE_TRANSLATIONS):
         return STATE

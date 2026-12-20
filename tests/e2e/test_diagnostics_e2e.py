@@ -21,7 +21,6 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
     get_diagnostics_for_config_entry,
     get_diagnostics_for_device,
 )
-
 from test_zha_e2e import IEEE, _setup as zha_setup, receiver  # noqa: F401 (fixture)
 
 TOPIC = "zigbee2mqtt/Receiver"

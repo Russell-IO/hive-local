@@ -14,7 +14,6 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (

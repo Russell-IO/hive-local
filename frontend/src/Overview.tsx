@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { awayText, formatMinutes, formatUntil, roomsLabel, useSender } from "./api";
+import { awayText, formatMinutes, formatUntil, roomsLabel, useEscape, useSender } from "./api";
 import { BackToSchedule } from "./BackToSchedule";
 import { HolidaySheet } from "./Holiday";
 import { Icon } from "./Icon";
-import { windowText } from "./Rooms";
+import { windowText } from "./roomText";
 import { errorText, type Room } from "./types";
 import {
   CHANNEL_LABEL,
@@ -579,11 +579,7 @@ function BoostSheet({
 }) {
   const [minutes, setMinutes] = useState(defaultMinutes);
   const [temp, setTemp] = useState(defaultTemp);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className="sheet-backdrop" onClick={(e) => { e.stopPropagation(); onClose(); }}>

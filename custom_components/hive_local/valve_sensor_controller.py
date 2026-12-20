@@ -12,8 +12,8 @@ restart it's simply sent again.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
 import logging
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import (
@@ -34,8 +34,8 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from . import valve_sensor as vs
-from .const import DOMAIN
-from .room_manager import SIGNAL_ROOMS, RoomManager
+from .const import DOMAIN, SIGNAL_ROOMS
+from .room_manager import RoomManager
 from .rooms import ROOM_SENSOR
 
 _LOGGER = logging.getLogger(__name__)

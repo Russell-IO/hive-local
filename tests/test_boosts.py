@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 _PATH = Path(__file__).parent.parent / "custom_components" / "hive_local" / "boosts.py"
@@ -13,7 +13,7 @@ boosts = importlib.util.module_from_spec(_spec)
 sys.modules["hive_boosts"] = boosts
 _spec.loader.exec_module(boosts)
 
-T = datetime(2026, 11, 23, 18, 30, tzinfo=timezone.utc)
+T = datetime(2026, 11, 23, 18, 30, tzinfo=UTC)
 
 
 def test_round_trip():

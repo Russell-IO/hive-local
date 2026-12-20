@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from .schedule import HEAT_MAX, HEAT_MIN, WATER_OFF, WATER_ON  # 1 °C = "off" in a schedule
+from .schedule import HEAT_MAX, HEAT_MIN, WATER_OFF, WATER_ON  # noqa: F401 - re-exported; 1 °C = "off" in a schedule
 
 DOMAIN = "hive_local"
 
@@ -32,6 +32,8 @@ STATIC_URL = "/hive_local_static"
 # Fired (with no args) whenever any receiver's status changes; the per-entry
 # signal is f"{SIGNAL_STATUS}_{entry_id}".
 SIGNAL_STATUS = f"{DOMAIN}_status"
+# Fired when rooms are added, changed or removed, or anything shown on them changes.
+SIGNAL_ROOMS = f"{DOMAIN}_rooms"
 
 # Hive app allows ~6 events per day; Zigbee spec allows 10 per command.
 MAX_TRANSITIONS = 6

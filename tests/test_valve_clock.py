@@ -1,11 +1,13 @@
-import importlib.util, pathlib, sys
-from datetime import datetime, timedelta, timezone
+import importlib.util
+import pathlib
+import sys
+from datetime import UTC, datetime, timedelta
 
 spec = importlib.util.spec_from_file_location(
     "hive_valve_clock", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/valve_clock.py")
 vc = importlib.util.module_from_spec(spec); sys.modules["hive_valve_clock"] = vc; spec.loader.exec_module(vc)
 
-T0 = datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 12, 12, 8, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 

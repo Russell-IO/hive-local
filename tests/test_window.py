@@ -1,4 +1,7 @@
-import importlib, pathlib, sys, types
+import importlib
+import pathlib
+import sys
+import types
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)

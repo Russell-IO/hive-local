@@ -5,12 +5,11 @@ at frost protection, with no end date, and puts it all back when it's turned off
 """
 import asyncio
 import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from homeassistant.core import ServiceCall
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_mqtt_message, async_fire_time_changed
 
 TOPIC = "zigbee2mqtt/Receiver"

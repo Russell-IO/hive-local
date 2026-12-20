@@ -21,17 +21,18 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import ATTR_TEMPERATURE, EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import window as w
-from .const import DOMAIN, SIGNAL_STATUS
+from .const import DOMAIN, SIGNAL_ROOMS
+from .helpers import rooms_changed
 from .rooms import summarise
 
 if TYPE_CHECKING:
@@ -77,8 +78,6 @@ class Windows:
 
     @callback
     def start(self) -> None:
-        from .room_manager import SIGNAL_ROOMS  # noqa: PLC0415 - avoid an import cycle
-
         self._unsubs.append(async_track_time_interval(self.hass, self._tick, TICK))
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_ROOMS, self._rooms_changed))
         self._track_sensors()
@@ -427,21 +426,12 @@ class Windows:
 
     @callback
     def _changed(self, rooms_only: bool = False) -> None:
-        from .room_manager import SIGNAL_ROOMS  # noqa: PLC0415 - avoid an import cycle
-
         self._open = {
             room["id"]: (self.holds[room["id"]].source if room["id"] in self.holds else w.VALVE)
             for room in self.rooms.rooms
             if self.is_open(room["id"])
         }
-        async_dispatcher_send(self.hass, SIGNAL_ROOMS)
-        if rooms_only:
-            return
-        # Each receiver's rooms demand acts on it at once rather than at its next minute.
-        for entry in self.hass.config_entries.async_loaded_entries(DOMAIN):
-            if (demand := getattr(entry.runtime_data, "demand", None)) is not None:
-                demand.poke()
-        async_dispatcher_send(self.hass, SIGNAL_STATUS)
+        rooms_changed(self.hass, rooms_only=rooms_only)
 
     def diagnostics(self) -> dict[str, Any]:
         rooms = {}

@@ -1,4 +1,7 @@
-import importlib, pathlib, sys, types
+import importlib
+import pathlib
+import sys
+import types
 
 # preheat.py imports its siblings, so load it as part of a bare package (skipping __init__.py).
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]

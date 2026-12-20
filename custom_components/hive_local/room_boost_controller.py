@@ -16,13 +16,13 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import ATTR_TEMPERATURE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import room_boost as rb
-from .const import DOMAIN, SIGNAL_STATUS
+from .const import DOMAIN
+from .helpers import rooms_changed
 
 if TYPE_CHECKING:
     from .room_manager import RoomManager
@@ -73,11 +73,11 @@ class RoomBoosts:
 
     def active_rooms(self, entry_id: str) -> list[str]:
         """Names of the boosted rooms this receiver heats (rooms with no receiver count for any)."""
-        names = []
-        for room in self.rooms.rooms:
-            if room["id"] in self.boosts and room.get("receiver") in (entry_id, None):
-                names.append(room.get("name") or room["id"])
-        return names
+        return [
+            room.get("name") or room["id"]
+            for room in self.rooms.rooms
+            if room["id"] in self.boosts and room.get("receiver") in (entry_id, None)
+        ]
 
     def as_dict(self, room_id: str) -> dict[str, Any] | None:
         boost = self.boosts.get(room_id)
@@ -235,16 +235,7 @@ class RoomBoosts:
 
     @callback
     def _changed(self, rooms_only: bool = False) -> None:
-        from .room_manager import SIGNAL_ROOMS  # noqa: PLC0415 - avoid an import cycle
-
-        async_dispatcher_send(self.hass, SIGNAL_ROOMS)
-        if rooms_only:
-            return
-        # Each receiver's rooms demand acts on it at once rather than at its next minute.
-        for entry in self.hass.config_entries.async_loaded_entries(DOMAIN):
-            if (demand := getattr(entry.runtime_data, "demand", None)) is not None:
-                demand.poke()
-        async_dispatcher_send(self.hass, SIGNAL_STATUS)
+        rooms_changed(self.hass, rooms_only=rooms_only)
 
     def diagnostics(self) -> dict[str, Any]:
         return {

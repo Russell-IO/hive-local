@@ -112,7 +112,7 @@ export interface Hass {
 export const CHANNEL_LABEL: Record<Channel, string> = { heat: "Heating", water: "Hot water" };
 
 /** home-assistant-js-websocket's code for a command cut off by a dropped connection. */
-export const ERR_CONNECTION_LOST = 3;
+const ERR_CONNECTION_LOST = 3;
 
 /** The {code, message} inside a websocket rejection: HA sends it bare, but a dropped
  * connection rejects with the whole result message ({type, success, error}). */

@@ -1,7 +1,7 @@
 """Pre-heat end to end: HA core + mocked MQTT, a Z2M OTR1."""
 import json
-from unittest.mock import AsyncMock
 from datetime import datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from pytest_homeassistant_custom_component.common import (

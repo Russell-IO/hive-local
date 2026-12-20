@@ -1,4 +1,7 @@
-import importlib.util, pathlib, pytest
+import importlib.util
+import pathlib
+
+import pytest
 
 spec = importlib.util.spec_from_file_location(
     "schedule_library", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/schedule_library.py")

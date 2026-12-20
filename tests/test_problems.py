@@ -1,11 +1,14 @@
-import importlib, pathlib, sys, types
-from datetime import datetime, timedelta, timezone
+import importlib
+import pathlib
+import sys
+import types
+from datetime import UTC, datetime, timedelta
 
 pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
 sys.modules.setdefault("hl", pkg)
 p = importlib.import_module("hl.problems")
 
-T0 = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 MIN = timedelta(minutes=1)
 
 

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Icon } from "./Icon";
+import { useEscape } from "./api";
 import { ScheduleEditor, type ScheduleSource } from "./ScheduleEditor";
 import { DAYS, type Hass, type Limits, type Room, type Schedule } from "./types";
 
@@ -54,11 +55,7 @@ export function RoomScheduleDialog({ getHass, room, onClose, page }: { getHass: 
   const [differs, setDiffers] = useState<string[]>([]);
   const [limits, setLimits] = useState<Limits>(LIMITS);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => !page && e.key === "Escape" && onClose?.();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, page]);
+  useEscape(onClose, !page);
 
   const source = useMemo<ScheduleSource>(
     () => ({

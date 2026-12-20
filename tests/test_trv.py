@@ -1,5 +1,8 @@
-import importlib, pathlib, sys, types
-from datetime import UTC, datetime, timezone
+import importlib
+import pathlib
+import sys
+import types
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 # trv.py imports its siblings, so load it as part of a bare package (skipping __init__.py).
@@ -75,7 +78,7 @@ def test_dst_period_london():
     assert (start, end, shift) == (datetime(2026, 3, 29, 1, tzinfo=UTC), datetime(2026, 10, 25, 1, tzinfo=UTC), 3600)
     # In winter it's the next summer's.
     assert v.dst_period(datetime(2026, 11, 25, tzinfo=UTC), LONDON)[0] == datetime(2027, 3, 28, 1, tzinfo=UTC)
-    assert v.dst_period(datetime(2026, 7, 1, tzinfo=UTC), timezone.utc) is None
+    assert v.dst_period(datetime(2026, 7, 1, tzinfo=UTC), UTC) is None
 
 
 def test_dst_period_southern_hemisphere():

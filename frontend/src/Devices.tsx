@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./Icon";
-import { CHANNEL_LABEL, errorText, type Channel, type Device, type Hass, type Limits, type StatusMap, type ValveInfo } from "./types";
+import { useEscape } from "./api";
+import { CHANNEL_LABEL, errorText, type Channel, type Device, type Hass, type StatusMap, type ValveInfo } from "./types";
 
 const LOW_BATTERY = 20;
 const REFRESH_MS = 60_000;
@@ -10,13 +11,11 @@ export function Devices({
   getHass,
   devices,
   status,
-  limits,
   onOpenDevice,
 }: {
   getHass: () => Hass;
   devices: Device[];
   status: StatusMap;
-  limits: Limits | null;
   onOpenDevice: (entryId: string, channel: Channel) => void;
 }) {
   const [valves, setValves] = useState<ValveInfo[] | null>(null);
@@ -137,11 +136,7 @@ function ValveCard({ valve: v }: { valve: ValveInfo }) {
 /** "+" on the Devices tab: a receiver through Home Assistant, or how to add a valve. */
 function AddDeviceSheet({ onClose }: { onClose: () => void }) {
   const [valveHelp, setValveHelp] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
   // Receivers are added with Home Assistant's own config flow.
   const addReceiver = () => {
     history.pushState(null, "", "/config/integrations/dashboard/add?domain=hive_local");

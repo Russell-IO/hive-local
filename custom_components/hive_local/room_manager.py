@@ -18,16 +18,13 @@ from homeassistant.components.climate import ATTR_CURRENT_TEMPERATURE, ATTR_HVAC
 from homeassistant.const import ATTR_TEMPERATURE, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
 from . import valve_sensor
-from .const import DOMAIN
-from .trv import valve_address
-from .window import WINDOW_CLASSES
+from .const import DOMAIN, SIGNAL_ROOMS
+from .helpers import area_name, poke_demand
 from .rooms import (
     SONOFF_TRVZB,
     RoomError,
@@ -39,12 +36,12 @@ from .rooms import (
     valve_capabilities,
     valve_kind,
 )
+from .trv import valve_address
+from .window import WINDOW_CLASSES
 
 STORAGE_VERSION = 1
 DATA_ROOMS = f"{DOMAIN}_rooms"
-# Fired when rooms are added, changed or removed.
 _LOGGER = logging.getLogger(__name__)
-SIGNAL_ROOMS = f"{DOMAIN}_rooms"
 
 # A room's mode, as its climate entity shows it (auto / heat / off).
 ROOM_SCHEDULE = "schedule"
@@ -106,15 +103,6 @@ class RoomManager:
 
     # --- what can go in a room --------------------------------------------------
 
-    def _area(self, entity_id: str) -> str | None:
-        entry = er.async_get(self.hass).async_get(entity_id)
-        area_id = entry.area_id if entry else None
-        if not area_id and entry and entry.device_id:
-            device = dr.async_get(self.hass).async_get(entry.device_id)
-            area_id = device.area_id if device else None
-        area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
-        return area.name if area else None
-
     def valve_kind(self, entity_id: str) -> str | None:
         """rooms.HIVE or rooms.SONOFF_TRVZB for a valve rooms can use, else None."""
         entry = er.async_get(self.hass).async_get(entity_id)
@@ -175,15 +163,15 @@ class RoomManager:
         for state in self.hass.states.async_all("climate"):
             if (kind := self.valve_kind(state.entity_id)) is None:
                 continue
-            valves.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id),
+            valves.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id),
                            "kind": kind, "capabilities": sorted(valve_capabilities(kind))})
         for state in self.hass.states.async_all("sensor"):
             if state.attributes.get("device_class") == "temperature":
-                sensors.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id)})
+                sensors.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id)})
         for state in self.hass.states.async_all("binary_sensor"):
             if (device_class := state.attributes.get("device_class")) in WINDOW_CLASSES:
                 # The class picks the panel's icon; the state shows whether it's open now.
-                windows.append({"entity_id": state.entity_id, "name": state.name, "area": self._area(state.entity_id),
+                windows.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id),
                                 "device_class": device_class, "state": state.state})
         key = lambda c: ((c["area"] or "~").lower(), c["name"].lower())  # noqa: E731
         return {
@@ -453,7 +441,7 @@ class RoomManager:
             failed |= set((await valve_schedule.async_set_room_schedule_mode(self.hass, self, room_id, True))["failed"])
         room["mode"] = mode
         await self._async_save()
-        self._poke_demand()
+        poke_demand(self.hass)
         return sorted(failed)
 
     async def async_away(self, entry_id: str, away: bool) -> None:
@@ -506,19 +494,11 @@ class RoomManager:
         """
         if self.windows and self.windows.holding(room_id) and self.mode(room_id) != ROOM_OFF:
             self.windows.set_saved(room_id, temperature)
-            self._poke_demand()
+            poke_demand(self.hass)
             return []
         failed = await self._async_set_valves(self._room(room_id)["valves"], temperature)
-        self._poke_demand()
+        poke_demand(self.hass)
         return failed
-
-    @callback
-    def _poke_demand(self) -> None:
-        """Rooms calling for heat looks again now, not at its next minute: a room turned down
-        (or Off) should let the boiler go as soon as it can."""
-        for entry in self.hass.config_entries.async_loaded_entries(DOMAIN):
-            if (demand := getattr(entry.runtime_data, "demand", None)) is not None:
-                demand.poke()
 
     async def _async_set_valves(self, valves: list[str], temperature: float) -> list[str]:
         failed = []

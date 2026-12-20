@@ -1,4 +1,7 @@
-import importlib.util, pathlib, pytest
+import importlib.util
+import pathlib
+
+import pytest
 
 spec = importlib.util.spec_from_file_location(
     "rooms", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/rooms.py")
@@ -82,7 +85,7 @@ def test_clean_room_receivers():
     ("SLR2b", None, False), (None, None, False),
 ])
 def test_is_hive_valve(model, model_id, expected):
-    assert r.is_hive_valve(model, model_id) is expected
+    assert (r.valve_kind(model, model_id) == r.HIVE) is expected
 
 @pytest.mark.parametrize("model, model_id, expected", [
     ("TRV001", None, "hive"),

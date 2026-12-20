@@ -1,19 +1,13 @@
 import { useEffect, useState } from "react";
 import { awayText, roomsLabel } from "./api";
-import { Icon } from "./Icon";
 import { ChannelCard } from "./Overview";
+import { type DeviceTab, PageHeader } from "./PageHeader";
 import { PreheatCard } from "./Preheat";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { Stats } from "./Stats";
 import { CHANNEL_LABEL, type Channel, type ChannelInfo, type Device, type Hass, type Limits } from "./types";
 
-export type DeviceTab = "control" | "schedule" | "history";
-
-const TABS: { id: DeviceTab; label: string }[] = [
-  { id: "control", label: "Control" },
-  { id: "schedule", label: "Schedule" },
-  { id: "history", label: "History" },
-];
+export type { DeviceTab };
 
 /**
  * Heating or hot water on its own page, opened from its Overview card (as in the Hive app):
@@ -56,22 +50,7 @@ export function DevicePage({
 
   return (
     <div className="device-page">
-      <div className="page-head">
-        <button className="round ghost" onClick={onBack} aria-label="Back to the overview">
-          <Icon name="chevron-left" />
-        </button>
-        <div className="page-title">
-          <h2>{CHANNEL_LABEL[channel]}</h2>
-          <span className="muted small">{subtitle}</span>
-        </div>
-      </div>
-      <div className="page-tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "on" : ""} onClick={() => onTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title={CHANNEL_LABEL[channel]} subtitle={subtitle} tab={tab} onTab={onTab} onBack={onBack} />
 
       {tab === "control" && (
         <ChannelCard getHass={getHass} device={device} channel={channel} info={info} showDevice={false} limits={limits} page />

@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_state_change_event,
@@ -48,11 +48,11 @@ from .const import (
     DOMAIN,
     PREHEAT_LEARN_DAYS,
     PREHEAT_LEARN_INTERVAL,
-    SIGNAL_STATUS,
+    SIGNAL_ROOMS,
 )
+from .helpers import rooms_changed
 from .history import async_samples, channel_entity_id
-from .preheat import MIN_WARMUPS, Plan, Rate, Schedule, plan, still_wanted
-from .preheat import learn_rate as _learn_rate
+from .preheat import MIN_WARMUPS, Plan, Rate, Schedule, learn_rate as _learn_rate, plan, still_wanted
 from .room_preheat import judge, scheduled_now, with_boiler
 from .rooms import summarise
 from .schedule import DAYS
@@ -157,8 +157,6 @@ class RoomPreheat:
             # Give the recorder (and the valves) a moment after startup.
             async_call_later(self.hass, 60, self._startup),
         ]
-        from .room_manager import SIGNAL_ROOMS  # noqa: PLC0415 - avoid an import cycle
-
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_ROOMS, self._watch))
         self._watch()
         # House-wide, so nothing unloads it: stop when HA stops.
@@ -543,11 +541,5 @@ class RoomPreheat:
 
     @callback
     def _changed(self) -> None:
-        from .room_manager import SIGNAL_ROOMS  # noqa: PLC0415 - avoid an import cycle
-
-        async_dispatcher_send(self.hass, SIGNAL_ROOMS)
-        # Each receiver's rooms demand acts on it at once (a pre-heating room calls for heat).
-        for entry in self.hass.config_entries.async_loaded_entries(DOMAIN):
-            if (demand := getattr(entry.runtime_data, "demand", None)) is not None:
-                demand.poke()
-        async_dispatcher_send(self.hass, SIGNAL_STATUS)
+        # A pre-heating room calls for heat, so each receiver's rooms demand acts on it at once.
+        rooms_changed(self.hass)

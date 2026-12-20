@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
-import { RoomSetupDialog } from "./Rooms";
-import { DemandRows, TidySettings } from "./Settings";
+import { useEscape } from "./api";
+import { RoomSetupDialog } from "./RoomSetup";
+import { DemandRows, OutdoorPicker, TidySettings } from "./Settings";
 import { errorText, type Candidate, type Device, type Hass, type StatusMap } from "./types";
 
 /**
@@ -37,11 +38,7 @@ export function Onboarding({
   const step = steps[index];
   const last = index === steps.length - 1;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onDone();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onDone]);
+  useEscape(onDone);
 
   return (
     <div className="sheet-backdrop" onClick={(e) => e.stopPropagation()}>
@@ -71,7 +68,7 @@ export function Onboarding({
           {step === "tidy" && (
             <>
               <p className="muted">ZHA or Zigbee2MQTT makes its own thermostat for the receiver and for each valve.</p>
-              <TidySettings getHass={getHass} bare empty="Nothing to tidy up: no duplicates found." />
+              <TidySettings getHass={getHass} empty="Nothing to tidy up: no duplicates found." />
             </>
           )}
           {step === "outside" && <OutsideStep getHass={getHass} />}
@@ -179,23 +176,7 @@ function OutsideStep({ getHass }: { getHass: () => Hass }) {
     <>
       <p className="muted">Shown in the heating history next to how long the boiler was on, so a cold week makes sense.</p>
       {error && <div className="status error">{error}</div>}
-      <div className="settings-group">
-        <div className="settings-row">
-          <span className="device-icon"><Icon name="weather-partly-cloudy" /></span>
-          <div className="settings-text">
-            <span>Weather or outdoor sensor</span>
-          </div>
-          <select aria-label="Outside temperature" value={data?.outdoor_entity ?? ""} onChange={(e) => choose(e.target.value)} disabled={!data}>
-            <option value="">None</option>
-            {(data?.outdoor_candidates ?? []).map((c) => (
-              <option key={c.entity_id} value={c.entity_id}>
-                {c.name}
-                {c.area ? ` · ${c.area}` : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <OutdoorPicker value={data?.outdoor_entity ?? null} candidates={data?.outdoor_candidates ?? null} onChange={choose} />
     </>
   );
 }

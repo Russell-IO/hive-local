@@ -1,0 +1,41 @@
+"""Small Home Assistant helpers shared by the controllers."""
+
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+from .const import DOMAIN, SIGNAL_ROOMS, SIGNAL_STATUS
+
+
+def area_name(hass: HomeAssistant, entity_id: str) -> str | None:
+    """The name of an entity's area, or its device's when the entity has none."""
+    entry = er.async_get(hass).async_get(entity_id)
+    area_id = entry.area_id if entry else None
+    if not area_id and entry and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        area_id = device.area_id if device else None
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    return area.name if area else None
+
+
+@callback
+def poke_demand(hass: HomeAssistant) -> None:
+    """Each receiver's rooms calling for heat looks again now, not at its next minute: a room
+    turned down (or Off) should let the boiler go as soon as it can, and a boosted or
+    pre-heating room should call for heat at once."""
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        if (demand := getattr(entry.runtime_data, "demand", None)) is not None:
+            demand.poke()
+
+
+@callback
+def rooms_changed(hass: HomeAssistant, *, rooms_only: bool = False) -> None:
+    """Tell the panel's rooms subscription, and unless rooms_only, each receiver's rooms
+    demand and status, that something on a room changed."""
+    async_dispatcher_send(hass, SIGNAL_ROOMS)
+    if rooms_only:
+        return
+    poke_demand(hass)
+    async_dispatcher_send(hass, SIGNAL_STATUS)

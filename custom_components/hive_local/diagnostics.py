@@ -19,11 +19,11 @@ from .room_boost_controller import DATA_ROOM_BOOSTS
 from .room_manager import DATA_ROOMS
 from .room_preheat_controller import DATA_ROOM_PREHEAT
 from .schedule_library_store import DATA_SCHEDULE_LIBRARY
-from .window_controller import DATA_WINDOWS
 from .settings import DATA_SETTINGS
 from .tidy import DATA_TIDY
 from .valve_clock_controller import DATA_VALVE_CLOCKS
 from .valve_sensor_controller import DATA_VALVE_SENSORS
+from .window_controller import DATA_WINDOWS
 
 TO_REDACT = {CONF_DEVICE_ID, "unique_id", "ieee", "identifiers", "connections", "serial_number"}
 
@@ -43,9 +43,8 @@ async def async_get_config_entry_diagnostics(
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     ]
     device = None
-    if device_id := entry.data.get(CONF_DEVICE_ID):
-        if zha_device := dr.async_get(hass).async_get(device_id):
-            device = _device(zha_device)
+    if (device_id := entry.data.get(CONF_DEVICE_ID)) and (zha_device := dr.async_get(hass).async_get(device_id)):
+        device = _device(zha_device)
     return {
         "entry": async_redact_data(
             {"title": entry.title, "version": entry.version, "data": dict(entry.data), "options": dict(entry.options)},

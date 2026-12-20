@@ -1,4 +1,7 @@
-import importlib.util, pathlib, pytest
+import importlib.util
+import pathlib
+
+import pytest
 
 spec = importlib.util.spec_from_file_location(
     "z2m", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/z2m.py")

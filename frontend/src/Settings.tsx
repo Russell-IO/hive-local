@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { Icon } from "./Icon";
-import { RoomEditorDialog, RoomSetupDialog } from "./Rooms";
+import { RoomEditorDialog } from "./RoomEditor";
+import { RoomSetupDialog } from "./RoomSetup";
 import { money, unitPrice } from "./Stats";
 import { roomsLabel, useSender } from "./api";
 import { errorText, type Candidate, type Channel, type DemandInfo, type Device, type Hass, type Receiver, type Room, type StatusMap } from "./types";
@@ -189,24 +190,12 @@ export function Settings({ getHass, devices, status, onSetup }: { getHass: () =>
 
       {page === "outside" && (
         <SubPage title="Outside temperature" help="Shown in the heating history, next to the boiler's time on." onBack={back}>
-          <div className="settings-group">
-            <div className="settings-row">
-              <span className="device-icon"><Icon name="weather-partly-cloudy" /></span>
-              <div className="settings-text">
-                <span>Weather or outdoor sensor</span>
-                <span className="muted small">{data?.outdoor_entity ? "Used for the Outside column in Stats." : "None chosen: Stats won't show the outside temperature."}</span>
-              </div>
-              <select aria-label="Outside temperature" value={data?.outdoor_entity ?? ""} onChange={(e) => setOutdoor(e.target.value)} disabled={!data}>
-                <option value="">None</option>
-                {(data?.outdoor_candidates ?? []).map((c) => (
-                  <option key={c.entity_id} value={c.entity_id}>
-                    {c.name}
-                    {c.area ? ` · ${c.area}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <OutdoorPicker
+            value={data?.outdoor_entity ?? null}
+            candidates={data?.outdoor_candidates ?? null}
+            onChange={setOutdoor}
+            hint={data?.outdoor_entity ? "Used for the Outside column in Stats." : "None chosen: Stats won't show the outside temperature."}
+          />
         </SubPage>
       )}
 
@@ -351,7 +340,7 @@ function TidyView({ tidy: { data, busy, error, run }, empty }: { tidy: Tidy; emp
 }
 
 /** Tidy on its own, for the setup walkthrough. */
-export function TidySettings({ getHass, empty }: { getHass: () => Hass; bare?: boolean; empty?: string }) {
+export function TidySettings({ getHass, empty }: { getHass: () => Hass; empty?: string }) {
   const tidy = useTidy(getHass);
   return <TidyView tidy={tidy} empty={empty} />;
 }
@@ -742,4 +731,28 @@ function useHold(step: (held: number) => void, hold?: boolean) {
       if (e.detail === 0) step(0);
     },
   };
+}
+
+/** The house-wide outside temperature source: a weather entity or an outdoor sensor (Settings and the walkthrough). */
+export function OutdoorPicker({ value, candidates, onChange, hint }: { value: string | null; candidates: Candidate[] | null; onChange: (entityId: string) => void; hint?: string }) {
+  return (
+    <div className="settings-group">
+      <div className="settings-row">
+        <span className="device-icon"><Icon name="weather-partly-cloudy" /></span>
+        <div className="settings-text">
+          <span>Weather or outdoor sensor</span>
+          {hint && <span className="muted small">{hint}</span>}
+        </div>
+        <select aria-label="Outside temperature" value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={!candidates}>
+          <option value="">None</option>
+          {(candidates ?? []).map((c) => (
+            <option key={c.entity_id} value={c.entity_id}>
+              {c.name}
+              {c.area ? ` · ${c.area}` : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
 }

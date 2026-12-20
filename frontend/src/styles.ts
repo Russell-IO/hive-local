@@ -53,9 +53,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 32px; display: flex
 
 /* Cards */
 .card { background: var(--card-background-color); border-radius: var(--hl-radius); border: 1px solid var(--divider-color); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .title { display: flex; align-items: center; gap: 12px; }
-.title-icon { width: 40px; height: 40px; flex: none; border-radius: 10px; --mdc-icon-size: 22px; color: var(--secondary-text-color); background: var(--hl-soft); }
 .card.heat { --hl-accent: var(--hl-heat); }
 .card.water { --hl-accent: var(--hl-water); }
 h2 { font-size: 18px; font-weight: 500; margin: 0; }
@@ -73,26 +71,17 @@ button.ghost { border-color: transparent; background: transparent; color: var(--
 button.round { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 button.danger { color: var(--error-color); border-color: transparent; background: transparent; }
 select, input[type=time], input[type=text] { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); color-scheme: light dark; }
-.toolbar, .actions, .inline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.inline-row { gap: 12px; }
+.toolbar, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .segmented { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--hl-soft); }
 .segmented.full { display: flex; }
 .segmented.full button { flex: 1; }
 .segmented button { border: 0; border-radius: 9px; background: transparent; padding: 7px 12px; color: var(--secondary-text-color); }
 .segmented button.on { background: var(--card-background-color); color: var(--primary-text-color); font-weight: 500; }
-.segmented .raw { padding: 7px 10px; }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: var(--hl-soft); color: var(--secondary-text-color); white-space: nowrap; }
 .chip .icon-wrap { --mdc-icon-size: 14px; }
-.chip.mode-boost { background: color-mix(in srgb, var(--hl-heat) 16%, transparent); color: var(--hl-heat); }
-.water .chip.mode-boost { background: color-mix(in srgb, var(--hl-water) 16%, transparent); color: var(--hl-water); }
 .chip.unsaved { background: color-mix(in srgb, var(--warning-color, #ffa600) 18%, transparent); color: var(--warning-color, #ffa600); }
-.channel-switch { align-self: flex-start; }
-.channel-switch .icon-wrap { --mdc-icon-size: 18px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip-btn { border-radius: 999px; padding: 6px 14px; }
-.chip-btn.on { background: color-mix(in srgb, var(--hl-accent, var(--primary-color)) 16%, transparent); border-color: var(--hl-accent, var(--primary-color)); color: var(--hl-accent, var(--primary-color)); font-weight: 500; }
 
 .status { padding: 10px 14px; border-radius: 10px; font-size: 14px; background: var(--hl-soft); }
 .status.ok { background: color-mix(in srgb, var(--success-color, #43a047) 14%, transparent); }
@@ -148,7 +137,6 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 
 
 .device-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 16px; border-top: 1px solid var(--divider-color); }
-.schedule-link { align-self: center; }
 
 /* Boost sheet: slides up from the bottom on phones, a centred dialog on wider screens */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.45); animation: hl-fade .15s ease-out; }
@@ -191,9 +179,7 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .target-btn .icon-wrap { --mdc-icon-size: 22px; }
 .target-value { min-width: 76px; text-align: center; font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .target-value.pending { color: var(--hl-heat); }
-.card-actions { display: flex; align-items: center; gap: 8px; }
 
-.stepper { background: var(--card-background-color); }
 .stepper { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 999px; background: var(--hl-soft); }
 .stepper button.round { border-color: transparent; background: transparent; width: 32px; height: 32px; }
 .stepper button.round:hover { background: var(--card-background-color); }
@@ -296,17 +282,11 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .window-group { padding: 8px 14px 6px; border-top: 1px solid var(--divider-color); font-size: 12px; font-weight: 500; color: var(--secondary-text-color); background: var(--hl-soft); }
 .window-group + .valve-pick { border-top: 1px solid var(--divider-color); }
 .page-title .warn { color: var(--warning-color, #ffa600); font-weight: 500; }
-.room-sheet-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--divider-color); background: transparent; text-align: left; justify-content: flex-start; }
-.room-sheet-row > span:nth-child(2) { flex: 1; }
-.room-sheet-row .icon-wrap { color: var(--secondary-text-color); }
 .room-schedule { max-width: 520px; gap: 14px; }
 .room-schedule-head { display: flex; align-items: center; gap: 10px; }
 .room-schedule-head .page-title { flex: 1; min-width: 0; }
 .room-schedule-head h2 { font-size: 20px; }
 .room-schedule-note { margin: 0; }
-.room-schedule-mode { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--divider-color); }
-.room-schedule-mode-text { flex: 1; }
-.room-schedule-mode .icon-wrap { color: var(--secondary-text-color); }
 .room-schedule-notes { margin: 0; padding: 10px 14px 10px 28px; border-radius: 10px; background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent); display: flex; flex-direction: column; gap: 4px; }
 /* In a dialog the save bar sticks to its bottom instead of the page's. */
 .sched.embedded { padding-bottom: 0; }
@@ -344,7 +324,6 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .danger-text { color: var(--error-color, #db4437); }
 
 /* Rooms */
-.dot-heating { width: 10px; height: 10px; border-radius: 50%; background: var(--hl-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--hl-accent) 20%, transparent); flex: none; }
 .zone { display: flex; flex-direction: column; gap: 10px; }
 .zone h3 { margin: 4px 0 0; }
 /* Room for the + button under the last room / device. */
@@ -355,10 +334,6 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .add-text b { font-size: 16px; font-weight: 500; }
 .room.heating { --hl-accent: var(--hl-heat); }
 .chip.heating { background: color-mix(in srgb, var(--hl-heat) 16%, transparent); color: var(--hl-heat); }
-.room-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.room-temp { font-size: 44px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
-.room-temp .unit { font-size: 18px; margin-left: 2px; color: var(--secondary-text-color); vertical-align: top; }
-.room-target { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .valves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .valve { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--divider-color); font-size: 14px; }
 .valve.off { opacity: .6; }
@@ -373,8 +348,6 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .field > span, .field legend { font-size: 13px; font-weight: 500; color: var(--secondary-text-color); padding: 0; margin-bottom: 6px; }
 .field input[type=text], .field select { width: 100%; max-width: 420px; }
-.checklist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 0; }
-.checklist > .muted { width: 100%; }
 .pick { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
 
 /* A device's own page (heating or hot water), opened from its Overview card */
@@ -386,8 +359,7 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .page-title { display: flex; flex-direction: column; }
 .page-title h2 { font-size: 24px; font-weight: 700; }
 .page-tabs { margin-top: -6px; }
-.card.device.page .device-head, .device-head.static { cursor: default; }
-.device-head.static:hover { background: transparent; }
+.card.device.page .device-head { cursor: default; }
 .room-device.off { opacity: .6; }
 /* Devices tab: about the hardware, not controlling it */
 .card.hw { gap: 12px; padding: 18px; }

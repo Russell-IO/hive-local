@@ -1,13 +1,16 @@
-import importlib.util, pathlib, sys
-from datetime import datetime, timedelta, timezone
+import importlib
+import pathlib
+import sys
+import types
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "hive_valve_sensor", pathlib.Path(__file__).parents[1] / "custom_components/hive_local/valve_sensor.py")
-vs = importlib.util.module_from_spec(spec); sys.modules["hive_valve_sensor"] = vs; spec.loader.exec_module(vs)
+pkg = types.ModuleType("hl"); pkg.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components/hive_local")]
+sys.modules.setdefault("hl", pkg)
+vs = importlib.import_module("hl.valve_sensor")
 
-T0 = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 MIN = timedelta(minutes=1)
 
 

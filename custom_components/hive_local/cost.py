@@ -21,8 +21,9 @@ correction 1.02264 ÷ 3.6), which bills also use.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any
 
 KWH_PER_M3 = 11.2
 _M3_PER_FT3 = 0.0283168

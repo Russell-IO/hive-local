@@ -1,18 +1,12 @@
 import { useEffect, useState } from "react";
-import type { DeviceTab } from "./DevicePage";
-import { Icon } from "./Icon";
 import { RoomCard } from "./Overview";
+import { type DeviceTab, PageHeader } from "./PageHeader";
 import { RoomPreheatCard } from "./Preheat";
-import { RoomControl, roomModeText, windowText } from "./Rooms";
+import { RoomControl } from "./Rooms";
+import { roomModeText, windowText } from "./roomText";
 import { RoomScheduleDialog } from "./RoomSchedule";
 import { Stats } from "./Stats";
 import type { Device, Hass, Limits, Room, StatusMap } from "./types";
-
-const TABS: { id: DeviceTab; label: string }[] = [
-  { id: "control", label: "Control" },
-  { id: "schedule", label: "Schedule" },
-  { id: "history", label: "History" },
-];
 
 /**
  * A room on its own page, the same as heating's (Elliot: "an identical idea"): a back arrow
@@ -71,25 +65,18 @@ export function RoomPage({
 
   return (
     <div className="device-page room-page">
-      <div className="page-head">
-        <button className="round ghost" onClick={onBack} aria-label="Back to the overview">
-          <Icon name="chevron-left" />
-        </button>
-        <div className="page-title">
-          <h2>{room.name}</h2>
-          <span className="muted small">
+      <PageHeader
+        title={room.name}
+        subtitle={
+          <>
             {subtitle}
             {windowText(room) && <span className="warn"> · {windowText(room)}</span>}
-          </span>
-        </div>
-      </div>
-      <div className="page-tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={t.id === tab} className={t.id === tab ? "on" : ""} onClick={() => onTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+          </>
+        }
+        tab={tab}
+        onTab={onTab}
+        onBack={onBack}
+      />
 
       {tab === "control" && (
         <>

@@ -20,15 +20,14 @@ than retrying at every tick. An unavailable valve is left alone until it returns
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
 import logging
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
@@ -38,10 +37,9 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
-from . import valve_clock as vc
-from . import valve_schedule
-from .const import DOMAIN
-from .room_manager import SIGNAL_ROOMS, RoomManager
+from . import valve_clock as vc, valve_schedule
+from .const import DOMAIN, SIGNAL_ROOMS
+from .room_manager import RoomManager
 from .rooms import CLOCK
 from .trv import valve_address
 

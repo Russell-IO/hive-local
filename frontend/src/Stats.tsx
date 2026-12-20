@@ -28,7 +28,7 @@ type Metric = "time" | "temp" | "cost";
 const REFRESH_MS = 5 * 60_000;
 
 /** "3h 20m", "45m", "0m". */
-export const duration = (minutes: number) => {
+const duration = (minutes: number) => {
   const m = Math.round(minutes);
   if (m < 60) return `${m}m`;
   return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`;

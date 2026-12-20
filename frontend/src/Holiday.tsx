@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { formatUntil } from "./api";
+import { useState } from "react";
+import { formatUntil, useEscape } from "./api";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** A Date as a datetime-local input value (the browser's local time). */
@@ -33,11 +33,7 @@ export function HolidaySheet({
   });
   // Until you're back (open-ended, the default) or until a date.
   const [dated, setDated] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const when = new Date(until);
   const valid = !dated || (!Number.isNaN(when.getTime()) && when.getTime() > Date.now() + 60_000);

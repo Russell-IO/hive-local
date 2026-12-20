@@ -37,7 +37,6 @@ from .const import CHANNEL_HEAT, DOMAIN
 from .data import HiveConfigEntry
 from .room_boost import VALVE_MAX, VALVE_MIN, RoomBoostError
 from .room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
-from .room_preheat_controller import DATA_ROOM_PREHEAT
 from .room_manager import (
     DATA_ROOMS,
     ROOM_MANUAL,
@@ -46,6 +45,7 @@ from .room_manager import (
     SIGNAL_ROOMS,
     RoomManager,
 )
+from .room_preheat_controller import DATA_ROOM_PREHEAT
 from .rooms import RoomError, summarise
 
 TO_HVAC = {ROOM_SCHEDULE: HVACMode.AUTO, ROOM_MANUAL: HVACMode.HEAT, ROOM_OFF: HVACMode.OFF}

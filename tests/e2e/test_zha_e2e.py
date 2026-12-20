@@ -22,11 +22,10 @@ import zigpy.device
 import zigpy.listeners
 import zigpy.types as t
 import zigpy.zdo.types as zdo_t
-from zigpy.zcl import foundation
-from zigpy.zcl.clusters.hvac import Thermostat
-
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from zigpy.zcl import foundation
+from zigpy.zcl.clusters.hvac import Thermostat
 
 from custom_components.hive_local.transports import zha as zha_mod
 

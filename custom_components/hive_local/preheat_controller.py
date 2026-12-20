@@ -38,8 +38,7 @@ from .const import (
     SIGNAL_STATUS,
 )
 from .history import async_samples, channel_entity_id
-from .preheat import MIN_WARMUPS, Plan, Rate, plan, still_wanted
-from .preheat import learn_rate as _learn_rate
+from .preheat import MIN_WARMUPS, Plan, Rate, learn_rate as _learn_rate, plan, still_wanted
 from .schedule import DAYS
 from .transports import Transport
 from .z2m import BOOST_MAX_MINUTES, MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE

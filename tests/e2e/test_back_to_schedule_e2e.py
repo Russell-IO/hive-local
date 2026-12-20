@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_mqtt_message, async_fire_time_changed
-
 from test_room_climate_e2e import BED, BED2, TOPIC, setup, targets
 
 SCHEDULE_PAYLOAD = {"system_mode": "heat", "temperature_setpoint_hold": False}

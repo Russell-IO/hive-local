@@ -20,6 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
+  lint:
+    # ruff.toml: unused imports, sorted imports, likely bugs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install ruff
+      - run: ruff check --output-format=github .
   tests:
     # The pure tests and tests/e2e (Home Assistant core with the integration loaded),
     # against the Home Assistant version requirements_test.txt pins.

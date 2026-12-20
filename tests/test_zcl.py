@@ -1,4 +1,9 @@
-import importlib, pathlib, sys, types, pytest
+import importlib
+import pathlib
+import sys
+import types
+
+import pytest
 
 # zcl.py imports its siblings, so load it as part of a bare package (skipping __init__.py,
 # which needs Home Assistant).

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorText, type Channel, type Hass } from "./types";
 
 export type Result = { kind: "ok" | "error"; text: string } | null;
@@ -45,4 +45,14 @@ export const formatMinutes =(m: number) =>
 /** "Away until Sat 14:00", or just "Away" for the Away toggle (until you're back). */
 export function awayText(until: string | null | undefined): string {
   return until ? `Away until ${formatUntil(until)}` : "Away";
+}
+
+/** Call onClose when Escape is pressed, while enabled (a sheet or dialog that's open). */
+export function useEscape(onClose: (() => void) | undefined, enabled = true) {
+  useEffect(() => {
+    if (!enabled || !onClose) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, enabled]);
 }

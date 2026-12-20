@@ -1,4 +1,6 @@
-import importlib.util, pathlib, sys
+import importlib.util
+import pathlib
+import sys
 
 import pytest
 

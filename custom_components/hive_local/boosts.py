@@ -5,7 +5,7 @@ Stored per receiver as {channel: {"deadline": ISO 8601 UTC, "resume": [mode, set
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 # What a boost can go back to; anything else in the store is ignored.
@@ -18,7 +18,7 @@ def encode(
     """The store's contents for these running boosts."""
     out: dict[str, Any] = {}
     for channel, deadline in deadlines.items():
-        item: dict[str, Any] = {"deadline": deadline.astimezone(timezone.utc).isoformat()}
+        item: dict[str, Any] = {"deadline": deadline.astimezone(UTC).isoformat()}
         if channel in resume:
             mode, setpoint = resume[channel]
             item["resume"] = [mode, setpoint]
@@ -43,7 +43,7 @@ def decode(
         except (KeyError, TypeError, ValueError):
             continue
         if deadline.tzinfo is None:
-            deadline = deadline.replace(tzinfo=timezone.utc)
+            deadline = deadline.replace(tzinfo=UTC)
         deadlines[channel] = deadline
         saved = item.get("resume")
         if (

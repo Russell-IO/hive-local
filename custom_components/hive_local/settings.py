@@ -15,8 +15,6 @@ from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
@@ -25,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from . import cost
 from .const import CHANNEL_HEAT, DOMAIN
+from .helpers import area_name
 from .history import async_gas_per_day, async_samples, channel_entity_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -116,15 +115,6 @@ class HouseSettings:
         )
         async_dispatcher_send(self.hass, SIGNAL_SETTINGS)
 
-    def _area(self, entity_id: str) -> str | None:
-        entry = er.async_get(self.hass).async_get(entity_id)
-        area_id = entry.area_id if entry else None
-        if not area_id and entry and entry.device_id:
-            device = dr.async_get(self.hass).async_get(entry.device_id)
-            area_id = device.area_id if device else None
-        area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
-        return area.name if area else None
-
     @callback
     def outdoor_candidates(self) -> list[dict[str, Any]]:
         """Weather entities, then temperature sensors (not our own), for the outdoor temperature."""
@@ -139,7 +129,7 @@ class HouseSettings:
             for s in self.hass.states.async_all("weather")
         ]
         out += [
-            {"entity_id": s.entity_id, "name": s.name, "area": self._area(s.entity_id), "kind": "sensor"}
+            {"entity_id": s.entity_id, "name": s.name, "area": area_name(self.hass, s.entity_id), "kind": "sensor"}
             for s in self.hass.states.async_all("sensor")
             if s.attributes.get("device_class") == "temperature" and not ours(s.entity_id)
         ]
@@ -163,7 +153,7 @@ class HouseSettings:
             kind = s.attributes.get("device_class")
             # Energy sensors are mostly electricity: only ones that say they're gas.
             if kind == "gas" or (kind == "energy" and "gas" in f"{s.entity_id} {s.name}".lower()):
-                out.append({"entity_id": s.entity_id, "name": s.name, "area": self._area(s.entity_id), "energy": False})
+                out.append({"entity_id": s.entity_id, "name": s.name, "area": area_name(self.hass, s.entity_id), "energy": False})
         return out
 
     async def _async_energy_prefs(self) -> dict[str, Any]:
@@ -233,7 +223,7 @@ class HouseSettings:
             for s in self.hass.states.async_all(domain):
                 unit = s.attributes.get("unit_of_measurement")
                 if isinstance(unit, str) and "/" in unit and cost.price_unit(unit) is not None:
-                    out.append({"entity_id": s.entity_id, "name": s.name, "area": self._area(s.entity_id), "unit": unit})
+                    out.append({"entity_id": s.entity_id, "name": s.name, "area": area_name(self.hass, s.entity_id), "unit": unit})
         return sorted(out, key=lambda c: c["name"].lower())
 
     def _entity_price(self, entity_id: str, fallback_unit: str | None = None) -> float | None:

@@ -12,8 +12,8 @@ boosts each one), like the panel's "Everything back to schedule".
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import EVENT_COMPONENT_LOADED
@@ -32,8 +32,8 @@ except ImportError:  # pragma: no cover
     import voluptuous as schema  # type: ignore[no-redef]
 
 if TYPE_CHECKING:
-    from homeassistant.components.conversation import ConversationInput
     from hassil.recognize import RecognizeResult
+    from homeassistant.components.conversation import ConversationInput
 
     from .data import HiveConfigEntry
 

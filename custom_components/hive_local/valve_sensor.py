@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from .valve_entities import matches as entity_matches
+
 EXTERNAL = "external"
 COVERED = "covered"
 
@@ -53,15 +55,8 @@ OFF = "off"  # the room has no sensor, or the room's toggle is off
 
 def entity_role(domain: str, unique_id: str | None, translation_key: str | None, entity_id: str) -> str | None:
     """Which part an entity on a valve's device plays: EXTERNAL (number), COVERED (switch) or None."""
-    unique_id = (unique_id or "").lower().removesuffix("_zigbee2mqtt")
-    object_id = entity_id.split(".", 1)[-1].lower()
-
     def matches(keys: tuple[str, ...], translations: tuple[str, ...]) -> bool:
-        return (
-            translation_key in translations
-            or any(unique_id.endswith((f"-{k}", f"_{k}")) or unique_id == k for k in keys)
-            or any(object_id.endswith(k) for k in keys)
-        )
+        return entity_matches(unique_id, translation_key, entity_id, keys, translations)
 
     if domain == "number" and matches(_EXTERNAL_KEYS, _EXTERNAL_TRANSLATIONS):
         return EXTERNAL

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
+import { useEscape } from "./api";
 import { DAYS, errorText, type Day, type Hass, type Schedule } from "./types";
 
 /** A week as it was read from or written to the receiver or valves (hive_local/schedules). */
-export interface Version {
+interface Version {
   id: string;
   at: number;
   source: "read" | "write";
@@ -11,14 +12,14 @@ export interface Version {
   complete: boolean;
 }
 
-export interface Profile {
+interface Profile {
   name: string;
   at: number;
   schedule: Schedule;
 }
 
 /** A built-in recommended week: applies like a profile, but can't be deleted or saved over. */
-export interface Preset {
+interface Preset {
   name: string;
   description: string;
   schedule: Schedule;
@@ -48,7 +49,7 @@ function when(at: number) {
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** The days `other` would change in `current`. */
-export function changes(current: Schedule, other: Schedule): Day[] {
+function changes(current: Schedule, other: Schedule): Day[] {
   return DAYS.filter((d) => other[d]?.length && JSON.stringify(other[d]) !== JSON.stringify(current[d]));
 }
 
@@ -72,11 +73,7 @@ function useLibrary(getHass: () => Hass, which: LibraryKey) {
 }
 
 function Sheet({ title, intro, onClose, children }: { title: string; intro: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <div className="sheet-backdrop" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div className="sheet heat lib-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>

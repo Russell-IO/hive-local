@@ -1,0 +1,34 @@
+# Lint for the integration and its tests: `ruff check .` (validate.yml runs it).
+# No formatter: the code keeps its own wide lines.
+target-version = "py313"
+line-length = 140
+extend-exclude = ["site", "frontend", "docs"]
+
+[lint]
+select = [
+  "F",    # pyflakes: unused imports and variables, undefined names
+  "E4", "E7", "E9",  # pycodestyle errors that aren't about layout
+  "I",    # sorted imports
+  "UP",   # newer syntax
+  "B",    # likely bugs
+  "SIM",  # simpler forms
+  "PIE",
+  "PERF",
+]
+ignore = [
+  "E731",  # small lambdas are fine
+  "SIM108",  # a ternary isn't always clearer
+  "SIM105",  # try / except / pass reads fine
+  "PERF401",  # a loop that appends is fine where it reads better
+  "B905",  # the zips that pair a list with its own tail are uneven on purpose
+  "B027",  # Transport's optional hooks are empty by design
+  "SIM114",  # separate branches can say why each case counts
+]
+
+[lint.isort]
+known-first-party = ["custom_components"]
+combine-as-imports = true
+
+[lint.per-file-ignores]
+# The pure tests load modules by path in a one-line preamble.
+"tests/test_*.py" = ["E401", "E702"]

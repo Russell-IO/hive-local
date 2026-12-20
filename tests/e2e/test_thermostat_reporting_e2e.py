@@ -15,10 +15,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 import zigpy.types as t
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.core import HomeAssistant
 from zigpy.zcl import foundation
 from zigpy.zcl.clusters.measurement import TemperatureMeasurement
-
-from homeassistant.core import HomeAssistant
 
 from custom_components.hive_local.transports import zha as zha_mod
 

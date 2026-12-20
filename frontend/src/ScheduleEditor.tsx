@@ -12,6 +12,7 @@ import {
   type Transition,
 } from "./types";
 import { Icon } from "./Icon";
+import { useEscape } from "./api";
 import { ProfilesSheet, VersionsSheet, type LibraryKey } from "./ScheduleLibrary";
 
 type Status = { kind: "idle" | "busy" | "ok" | "error"; text?: string };
@@ -410,11 +411,7 @@ function SlotSheet({
   onDelete: () => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
   const off = isWater ? slot.setpoint < limits.water_on : offSetpoint(slot.setpoint, limits);
   const clamp = (t: number) => Math.min(limits.heat_max, Math.max(5, Math.round(t * 2) / 2));
   const warm = off ? 20 : slot.setpoint;

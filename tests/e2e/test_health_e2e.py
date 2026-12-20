@@ -16,14 +16,9 @@ from unittest.mock import patch
 import pytest
 import zigpy.device
 import zigpy.endpoint
-from zigpy.zcl import foundation
-from zigpy.zcl.clusters.hvac import Thermostat
-
 from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -31,11 +26,12 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_mqtt_message,
     async_fire_time_changed,
 )
-
-from custom_components.hive_local.transports import zha as zha_mod
-
 from test_z2m_e2e import SINGLE, TOPIC, gets, let_mqtt_settle  # noqa: F401
 from test_zha_e2e import HEAT_EP, IEEE, NWK, _setup as zha_setup, receiver  # noqa: F401
+from zigpy.zcl import foundation
+from zigpy.zcl.clusters.hvac import Thermostat
+
+from custom_components.hive_local.transports import zha as zha_mod
 
 DOMAIN = "hive_local"
 START = "2026-11-25 12:00:00+00:00"

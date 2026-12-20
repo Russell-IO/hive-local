@@ -36,8 +36,7 @@ from typing import Any, Protocol
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import (
     CONF_BASE_TOPIC,
@@ -50,8 +49,6 @@ from .const import (
 )
 from .room_manager import RoomManager
 from .rooms import SONOFF_TRVZB, valve_kind
-from .trvzb import payloads as trvzb_payloads
-from .trvzb import read_week as trvzb_read_week
 from .schedule import DAYS, validate
 from .trv import (
     VALVE_MAX,
@@ -62,6 +59,7 @@ from .trv import (
     z2m_friendly_name,
     z2m_payloads,
 )
+from .trvzb import payloads as trvzb_payloads, read_week as trvzb_read_week
 
 _LOGGER = logging.getLogger(__name__)
 

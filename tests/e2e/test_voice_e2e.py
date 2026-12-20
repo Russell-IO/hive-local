@@ -3,15 +3,15 @@
 What's said goes through `conversation.async_converse`, so this covers the sentence
 triggers, the intents and what gets sent to the receiver.
 """
-from datetime import timedelta
 import json
+from datetime import timedelta
 
+import pytest
 from homeassistant.components import conversation
 from homeassistant.core import Context
 from homeassistant.helpers import intent, llm
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_mqtt_message,
