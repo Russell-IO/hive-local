@@ -21,7 +21,20 @@ If the Devices tab says **Waiting** for a receiver, Hive Local hasn't heard from
 
 On ZHA, Hive thermostats (SLT) are set to report the temperature only every 15 minutes, and the receiver drops a thermostat it hasn't heard from in a few minutes. It shows a red light and "No signal", and turns the boiler off, about every six minutes.
 
-Hive Local fixes this automatically: when the thermostat next reports (it's battery powered, so it's asleep the rest of the time), Hive Local asks it to report at least every two minutes, and checks again every day. Look for this line in your log:
+Hive Local fixes this automatically: when the thermostat next reports (it's battery powered, so it's asleep the rest of the time), Hive Local asks it to report at least every two minutes, and checks again every day. A thermostat paired after Home Assistant started is picked up within a minute.
+
+To check it's working, download the diagnostics (Settings → Devices & services → Hive Local → ⋮ → Download diagnostics) and look under `transport` → `thermostats`: `watching` lists the thermostats Hive Local found (the end of each address), and `reporting_configured` says when each one accepted the change. If `watching` is empty, Hive Local didn't find a Hive SLT thermostat in ZHA; please [report it](#reporting-a-bug) with the diagnostics.
+
+Home Assistant only logs warnings and errors unless you ask for more, so the log line that confirms it is hidden by default. To see it, add this to `configuration.yaml` and restart:
+
+```yaml
+logger:
+  default: warning
+  logs:
+    custom_components.hive_local: info
+```
+
+Then look for:
 
 ```
 Hive thermostat … now reports temperature at least every 120 s

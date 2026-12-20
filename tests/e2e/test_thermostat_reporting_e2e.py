@@ -163,3 +163,24 @@ async def test_refused_warns_and_retries(hass: HomeAssistant, thermostat, caplog
     assert len(radio.sent) == 2
     assert "now reports temperature" in caplog.text
     watcher.stop()
+
+
+async def test_thermostat_added_later_is_picked_up(hass: HomeAssistant, thermostat) -> None:
+    """A thermostat ZHA didn't have at start (paired since, or still loading) is found
+    on the next check, without watching the ones already watched twice."""
+    cluster, radio = thermostat
+    gateway = zha_mod.get_zha_gateway(hass)
+    device = gateway.devices.pop(IEEE)
+    watcher = zha_mod._ThermostatReporting(hass)
+    watcher.start()
+    await hass.async_block_till_done()
+    assert radio.sent == []
+
+    gateway.devices[IEEE] = device
+    watcher.start()
+    await hass.async_block_till_done()
+    assert len(radio.sent) == 1
+    watcher.start()
+    await hass.async_block_till_done()
+    assert len(radio.sent) == 1
+    watcher.stop()

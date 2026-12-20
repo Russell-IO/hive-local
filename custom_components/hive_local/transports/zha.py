@@ -274,6 +274,7 @@ class _ThermostatReporting:
                 continue
             self._watched.add(ieee)
             self._mine.add(ieee)
+            _LOGGER.debug("Watching Hive thermostat %s (%s)", ieee, device.model)
             self.last_report.setdefault(ieee, dt_util.utcnow())
             for event in (AttributeReportedEvent, AttributeUpdatedEvent):
                 self._unsubs.append(
@@ -387,6 +388,7 @@ class ZHATransport(Transport):
         reaches us. When ZHA has new ones, move over to them.
         """
         if self._device_id is None:
+            self._thermostats.start()
             return True
         try:
             _device, clusters = find_receiver(self.hass, self._device_id)
@@ -395,6 +397,9 @@ class ZHATransport(Transport):
         if any(channel not in clusters for channel in self.channels):
             return False
         if all(clusters[channel] is self._clusters[channel] for channel in self.channels):
+            # Pick up a thermostat ZHA didn't have when we started (paired since, or
+            # ZHA still loading); the ones we already watch are skipped.
+            self._thermostats.start()
             return True
         _LOGGER.info("ZHA rebuilt the receiver's device (ZHA reloaded?); reconnecting to it")
         self._unbind()
