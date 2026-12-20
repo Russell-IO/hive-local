@@ -10,6 +10,7 @@ in hass.data[DATA_ROOMS], stored in .storage/hive_local.rooms.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -64,6 +65,9 @@ class RoomManager:
         self.valve_sensors: Any = None
         # window_controller.Windows, set in async_setup: open windows (#9).
         self.windows: Any = None
+        # Away per receiver: what was asked last, and one pass over its rooms at a time (#109).
+        self._away_wanted: dict[str, bool] = {}
+        self._away_locks: dict[str, asyncio.Lock] = {}
 
     async def async_load(self) -> None:
         data = await self._store.async_load()
@@ -454,10 +458,23 @@ class RoomManager:
 
     async def async_away(self, entry_id: str, away: bool) -> None:
         """Away (the holiday or the Away toggle) on a receiver: its rooms go Off (frost
-        protection) and remember their mode; coming back puts each one back."""
+        protection) and remember their mode; coming back puts each one back.
+
+        The valves are slow (a sleepy one can take minutes), so Away turned off while it's still
+        turning rooms Off must not race it (#109): one pass per receiver at a time, and a pass
+        stops between rooms once the other way has been asked for, leaving the rest to that one.
+        """
+        self._away_wanted[entry_id] = away
+        async with self._away_locks.setdefault(entry_id, asyncio.Lock()):
+            if self._away_wanted.get(entry_id) == away:
+                await self._async_away(entry_id, away)
+
+    async def _async_away(self, entry_id: str, away: bool) -> None:
         entries = self.hass.config_entries.async_loaded_entries(DOMAIN)
         first = entries[0].entry_id if entries else None
         for room in list(self.rooms):
+            if self._away_wanted.get(entry_id) != away:
+                break
             if (room.get("receiver") or first) != entry_id:
                 continue
             try:

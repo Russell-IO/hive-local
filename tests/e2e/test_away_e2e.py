@@ -3,6 +3,7 @@
 The Away switch holds the heating at frost protection with a renewed boost and every room's valves
 at frost protection, with no end date, and puts it all back when it's turned off.
 """
+import asyncio
 import json
 from datetime import datetime, timedelta
 
@@ -111,5 +112,58 @@ async def test_away_switch(hass, mqtt_mock, freezer, hass_ws_client):
     assert rooms.status()["rooms"][0]["mode"] == "manual"
 
     freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.freeze_time("2026-11-30 10:00:00")
+async def test_away_off_while_rooms_still_going_off(hass, mqtt_mock, freezer):
+    """#109: Away on, then off a few seconds later while the slow valves are still being turned
+    down. Every room must end up as it was, not Off."""
+    await hass.config.async_set_time_zone("UTC")
+    entry = MockConfigEntry(domain="hive_local", title="Receiver", data={
+        "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1"})
+    entry.add_to_hass(hass)
+    other = MockConfigEntry(domain="zigbee_a", title="ZHA")
+    other.add_to_hass(hass)
+    valves = [f"climate.room{i}_valve" for i in range(3)]
+    for i, entity_id in enumerate(valves):
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=other.entry_id, identifiers={("zigbee_a", f"v{i}")}, manufacturer="Danfoss", model="TRV001")
+        er.async_get(hass).async_get_or_create("climate", "zigbee_a", f"v{i}", device_id=device.id,
+                                               suggested_object_id=f"room{i}_valve", config_entry=other)
+        hass.states.async_set(entity_id, "heat", {"current_temperature": 18.0, "temperature": 20.0, "hvac_action": "idle"})
+    gate = asyncio.Event()
+    gate.set()
+
+    async def set_temperature(call: ServiceCall) -> None:
+        await gate.wait()  # a sleepy valve: the write takes a while
+        for entity_id in call.data["entity_id"] if isinstance(call.data["entity_id"], list) else [call.data["entity_id"]]:
+            state = hass.states.get(entity_id)
+            hass.states.async_set(entity_id, state.state, {**state.attributes, "temperature": call.data["temperature"]})
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    hass.services.async_register("climate", "set_temperature", set_temperature)
+    await report(hass, SCHEDULE)
+    rooms = hass.data["hive_local_rooms"]
+    for i, entity_id in enumerate(valves):
+        await rooms.async_save_room({"name": f"Room {i}", "valves": [entity_id]})
+    await hass.async_block_till_done()
+
+    switch = "switch.receiver_away"
+    gate.clear()
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    for _ in range(5):
+        await asyncio.sleep(0)  # the first room's valve write is now in flight
+    await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+    gate.set()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(switch).state == "off"
+    for status in rooms.status()["rooms"]:
+        assert not status["away"] and status.get("mode", "manual") == "manual", status
+    assert [hass.states.get(v).attributes["temperature"] for v in valves] == [20.0, 20.0, 20.0]
+    freezer.tick(timedelta(seconds=2))  # MQTT's housekeeping timer, so it isn't left lingering
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
