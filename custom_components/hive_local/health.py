@@ -187,8 +187,13 @@ class ReceiverHealth:
             _LOGGER.debug("Asking %s for its state failed: %s", self.entry.title, err)
 
     def _device_name(self, ieee: str) -> str:
-        device = dr.async_get(self.hass).async_get_device(
-            connections={(dr.CONNECTION_ZIGBEE, ieee)}
+        # Not async_get_device: HA deprecates it (identifiers and connections are no
+        # longer unique across config entries; #114), and its replacements aren't in
+        # older HA. Any device with this Zigbee connection will do for a name.
+        connection = (dr.CONNECTION_ZIGBEE, ieee)
+        device = next(
+            (d for d in dr.async_get(self.hass).devices.values() if connection in d.connections),
+            None,
         )
         if device is None:
             return f"Hive thermostat {ieee}"
