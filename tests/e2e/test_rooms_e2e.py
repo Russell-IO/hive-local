@@ -287,7 +287,7 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert set(valves) == {trvzb, zha_trvzb, hive}
     assert valves[trvzb]["kind"] == "sonoff_trvzb" and valves[trvzb]["capabilities"] == ["room_sensor", "schedule"]
     assert valves[hive]["capabilities"] == ["clock", "room_sensor", "schedule"]
-    assert valves[zha_trvzb]["kind"] == "sonoff_trvzb"
+    assert valves[zha_trvzb]["kind"] == "sonoff_trvzb" and valves[zha_trvzb]["capabilities"] == ["schedule"]  # no room sensor on ZHA yet
 
     msg = await ws(30, type="hive_local/rooms/save", name="Room A", valves=[trvzb], sensor=sensor)
     assert msg["success"], msg
@@ -667,10 +667,13 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     # The TRVZB can use the room sensor now, so a room of them can too (#133).
     assert "room_sensor" in next(r for r in rooms.status()["rooms"] if r["id"] == "study")["capabilities"]
 
-    # Someone puts it back on its own sensor: switched back at the next check, the value
-    # not re-sent before its time.
+    # Someone puts it back on its own sensor: switched back, but not more often than every
+    # 5 min (a valve that never takes it isn't written to every minute); the value isn't
+    # re-sent before its time.
     calls.clear()
     hass.states.async_set(office_select, "local_temperature", hass.states.get(office_select).attributes)
+    await _minutes(hass, freezer, 4)
+    assert calls == []
     await _minutes(hass, freezer, 1)
     assert calls == [(office_select, "remote_temperature")]
 
@@ -697,7 +700,7 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     calls.clear()
     hass.states.async_set(office_select, "unknown", hass.states.get(office_select).attributes)
     assert status("office", office) == "waiting"
-    await _minutes(hass, freezer, 1)
+    await _minutes(hass, freezer, 5)
     assert calls == [(office_select, "remote_temperature")]
 
     # Its number goes unavailable while the room stops pushing: still back to its own sensor.

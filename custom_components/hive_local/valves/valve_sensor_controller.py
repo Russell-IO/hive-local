@@ -57,6 +57,9 @@ class ValveSensors:
         self.hass = hass
         self.rooms = rooms
         self._sent: dict[str, vs.Sent] = {}
+        # When a TRVZB was last switched to the room sensor: put back no more often than its
+        # least interval, so a valve that never takes it isn't written to every minute.
+        self._switched: dict[str, datetime] = {}
         self._errors: dict[str, str] = {}
         self._lock = asyncio.Lock()
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -175,6 +178,7 @@ class ValveSensors:
             if not await self._async_call(valve, "select", "select_option", {"entity_id": select, "option": vs.LOCAL_OPTION}):
                 return False
             self._sent.pop(valve, None)
+            self._switched.pop(valve, None)
             _LOGGER.debug("%s: room sensor let go, the valve uses its own", valve)
             return True
         state = self.hass.states.get(number)
@@ -196,7 +200,15 @@ class ValveSensors:
         # own sensor (someone changed it, it went "remote_source_offline", or Zigbee2MQTT
         # hasn't read the select yet).
         option = self._option(select)
-        if select and temperature is not None and valve in self._sent and option not in (vs.REMOTE_OPTION, STATE_UNAVAILABLE):
+        switched = self._switched.get(valve)
+        if (
+            select
+            and temperature is not None
+            and valve in self._sent
+            and option not in (vs.REMOTE_OPTION, STATE_UNAVAILABLE)
+            and (switched is None or now - switched >= vs.intervals(vs.REMOTE)[0])
+        ):
+            self._switched[valve] = now
             changed |= await self._async_call(valve, "select", "select_option", {"entity_id": select, "option": vs.REMOTE_OPTION})
         return changed
 

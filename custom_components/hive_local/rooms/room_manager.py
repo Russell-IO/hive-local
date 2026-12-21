@@ -4,7 +4,7 @@ receiver whose zone heats each room.
 Valves are used through their Home Assistant climate entities, so they work on ZHA
 and Zigbee2MQTT alike. Only the valves rooms.valve_kind knows are offered: Hive valves,
 and Sonoff TRVZBs (#62), which can't do what rooms.valve_capabilities
-leaves out (their own schedule, the room sensor, the clock). One RoomManager per HA,
+leaves out (their own clock; the room sensor on ZHA, #133). One RoomManager per HA,
 in hass.data[DATA_ROOMS], stored in .storage/hive_local.rooms.
 """
 

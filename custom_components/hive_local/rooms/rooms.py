@@ -44,7 +44,8 @@ SCHEDULE = "schedule"
 ROOM_SENSOR = "room_sensor"
 CLOCK = "clock"
 ALL_CAPABILITIES = frozenset({SCHEDULE, ROOM_SENSOR, CLOCK})
-# A TRVZB's schedule is only pushed (trvzb.py); the room sensor on it is to come.
+# A TRVZB's schedule is only pushed (trvzb.py); it takes the room sensor on Zigbee2MQTT only (#133,
+# valve_capabilities).
 _CAPABILITIES = {HIVE: ALL_CAPABILITIES, SONOFF_TRVZB: frozenset({SCHEDULE, ROOM_SENSOR})}
 
 
