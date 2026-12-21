@@ -17,6 +17,7 @@ const files: Record<string, [string, string]> = {
   "/harness.js": [path.join(harness, "harness.js"), "text/javascript"],
   "/icons.json": [path.join(harness, "icons.json"), "application/json"],
   "/hive-local-panel.js": [path.join(repo, "custom_components/hive_local/frontend/hive-local-panel.js"), "text/javascript"],
+  "/hive-local-card.js": [path.join(repo, "custom_components/hive_local/frontend/hive-local-card.js"), "text/javascript"],
 };
 
 const contract: Contract = JSON.parse(readFileSync(path.join(harness, "contract.json"), "utf8"));
@@ -64,6 +65,16 @@ for (const scene of scenes) {
       if (contract[type]) for (const m of mismatches(contract[type], reply, type)) problems.push(`harness reply ${m}`);
     }
     expect(problems, "problems while loading the scene").toEqual([]);
+
+    // The dashboard card's scenes (#14): every card loaded the bundle and rendered.
+    if (new URLSearchParams(scene.query).has("card")) {
+      const texts = await page.locator("hive-local-card").evaluateAll((cards) =>
+        cards.map((c) => c.querySelector("hive-local-card-content")?.shadowRoot?.textContent ?? ""),
+      );
+      expect(texts.length, "no cards").toBeGreaterThan(0);
+      for (const t of texts) expect(t.length, `a card rendered almost nothing: ${t}`).toBeGreaterThan(30);
+      return;
+    }
 
     // React unmounts the whole tree after an uncaught render error, leaving an empty panel.
     const text = await page.locator("hive-local-panel").evaluate((el) => el.shadowRoot?.textContent ?? "");

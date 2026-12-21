@@ -50,6 +50,8 @@ _LOGGER = logging.getLogger(__name__)
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 BUNDLE = "hive-local-panel.js"
+# The dashboard card's loader (#14): small, loaded on every page, imports BUNDLE when a card shows.
+CARD_LOADER = "hive-local-card.js"
 PLATFORMS = [
     Platform.BUTTON,
     Platform.CLIMATE,
@@ -67,6 +69,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
     )
+    # The dashboard card works in any dashboard without adding a resource. The loader carries the
+    # panel bundle's version, so it imports the same URL as the sidebar panel.
+    frontend.add_extra_js_url(hass, card_loader_url())
     websocket.async_register(hass)
     services.async_register(hass)
     intents.async_register(hass)
@@ -135,8 +140,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiveConfigEntry) -> bool
             frontend_url_path=PANEL_URL,
             sidebar_title="Hive Local",
             sidebar_icon="mdi:home-thermometer",
-            # Query string busts the browser cache when the bundle changes.
-            module_url=f"{STATIC_URL}/{BUNDLE}?v={_bundle_mtime()}",
+            module_url=panel_url(),
             embed_iframe=False,
             require_admin=False,
         )
@@ -192,6 +196,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: HiveConfigEntry) -> Non
     await Store(hass, 1, f"{DOMAIN}.demand.{entry.entry_id}").async_remove()
     if library := hass.data.get(DATA_SCHEDULE_LIBRARY):
         library.forget(f"receiver/{entry.entry_id}")
+
+
+def panel_url() -> str:
+    """The panel bundle's URL; the query string busts the browser cache when it changes."""
+    return f"{STATIC_URL}/{BUNDLE}?v={_bundle_mtime()}"
+
+
+def card_loader_url() -> str:
+    """The dashboard card's loader, with the panel bundle's version (it imports that bundle)."""
+    return f"{STATIC_URL}/{CARD_LOADER}?v={_bundle_mtime()}"
 
 
 def _bundle_mtime() -> int:

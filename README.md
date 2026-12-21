@@ -26,6 +26,7 @@ Hive Local is an independent community project. It isn't affiliated with, endors
 - **Stats:** how long the boiler ran, the temperature outside, and an estimated cost from your gas meter.
 - **Pre-heat:** starts early so the house is warm by the time the schedule says.
 - **Away until…:** holiday mode that fails safe if Home Assistant goes down.
+- **Dashboard card:** heating, hot water or a room on any dashboard, with the same Boost.
 - **Voice:** "boost the heating for an hour", "how long is left on the boost?" and more, with Assist.
 - **Entities and actions** for automations, designed to match the Hive Local Thermostat integration.
 

@@ -62,6 +62,30 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
     };
   }, [getHass]);
 
+  // The dashboard card opens the panel on a device's or room's page: /hive?device=<entry>&channel=heat
+  // or /hive?room=<id>. Read once at start and whenever HA navigates, then dropped from the URL.
+  useEffect(() => {
+    const follow = () => {
+      const q = new URLSearchParams(window.location.search);
+      const device = q.get("device");
+      const room = q.get("room");
+      if (!device && !room) return;
+      setTab("overview");
+      setDeviceTab("control");
+      if (room) {
+        setOpened(null);
+        setOpenedRoom(room);
+      } else {
+        setOpenedRoom(null);
+        setOpened({ entry: device!, channel: q.get("channel") === "water" ? "water" : "heat" });
+      }
+      history.replaceState(history.state, "", window.location.pathname);
+    };
+    follow();
+    window.addEventListener("location-changed", follow);
+    return () => window.removeEventListener("location-changed", follow);
+  }, []);
+
   // A room opens its own page, like heating's (Control · Schedule · History).
   const openRoom = (id: string) => {
     setOpenedRoom(id);

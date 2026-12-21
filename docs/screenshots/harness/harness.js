@@ -23,6 +23,17 @@ customElements.define(
   },
 );
 
+// HA's ha-card, as the dashboard card sees it: a block with the theme's card look.
+customElements.define(
+  "ha-card",
+  class extends HTMLElement {
+    connectedCallback() {
+      this.style.cssText =
+        "display:block;background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);border:1px solid var(--ha-card-border-color,var(--divider-color));color:var(--primary-text-color)";
+    }
+  },
+);
+
 const weekday = [
   { time: "06:30", setpoint: 20.5 },
   { time: "08:30", setpoint: 16 },
@@ -465,6 +476,32 @@ hass.callWS = async (msg) => {
   return reply;
 };
 
+// ?card=1: the dashboard card (#14) instead of the panel, through its loader, on a mock dashboard:
+// heating, hot water and the Lounge. ?cardclick=Boost presses the first card's button of that name.
+if (params.get("card")) {
+  await import("./hive-local-card.js");
+  const board = document.createElement("div");
+  board.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:8px;padding:8px;align-items:start";
+  document.body.append(board);
+  const configs = [{ channel: "heat" }, { channel: "water" }, { room_id: ROOMS[0].id }];
+  const cards = configs.map((c) => {
+    const card = document.createElement("hive-local-card");
+    card.setConfig({ type: "custom:hive-local-card", ...c });
+    card.hass = hass;
+    board.append(card);
+    return card;
+  });
+  const misses = (window.harnessMisses = []);
+  await new Promise((r) => setTimeout(r, 800));
+  const click = params.get("cardclick");
+  if (click) {
+    const root = cards[0].querySelector("hive-local-card-content")?.shadowRoot;
+    const button = root && [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === click);
+    button ? button.click() : misses.push(`cardclick=${click}`);
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  document.title = "ready";
+} else {
 await import("./hive-local-panel.js");
 const panel = document.createElement("hive-local-panel");
 panel.narrow = params.get("narrow") === "1";
@@ -529,3 +566,4 @@ if (scroll) {
   await wait(200);
 }
 document.title = "ready";
+}

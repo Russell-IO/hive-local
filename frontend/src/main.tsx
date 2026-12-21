@@ -1,5 +1,7 @@
 import { createRoot, Root } from "react-dom/client";
 import { App } from "./App";
+// The dashboard card's React side (hive-local-card-content and its editor), #14.
+import "./card";
 import { styles } from "./styles";
 import type { Hass } from "./types";
 

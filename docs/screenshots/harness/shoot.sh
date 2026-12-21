@@ -15,7 +15,7 @@ WORK="$(mktemp -d)"
 trap 'kill "$SERVER" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 cp "$HERE"/harness.html "$HERE"/harness.js "$HERE"/compose.html "$HERE"/icons.json "$WORK"/
-cp "$REPO/custom_components/hive_local/frontend/hive-local-panel.js" "$WORK"/
+cp "$REPO/custom_components/hive_local/frontend/hive-local-panel.js" "$REPO/custom_components/hive_local/frontend/hive-local-card.js" "$WORK"/
 python3 -m http.server "$PORT" --bind 127.0.0.1 -d "$WORK" >/dev/null 2>&1 &
 SERVER=$!
 sleep 1
@@ -58,6 +58,10 @@ shot trvzb-schedule 900,900 "tab=Overview&trvzb=1&room=Bedroom&click=Schedule"
 # A room at its target gets the tick the heating has.
 shot room-at-target 900,760 "tab=Overview"
 shot stats 900,780 "tab=Stats"
+# The dashboard card (#14): heating, hot water and a room on a mock dashboard, and its boost sheet.
+shot card 1200,300 "card=1"
+shot card-boost 1200,700 "card=1&cardclick=Boost"
+shot card-dark 1200,300 "card=1&theme=dark"
 shot stats-cost 900,780 "tab=Stats&click=Estimated%20cost"
 shot settings 900,640 "tab=Settings"
 shot settings-rooms 900,640 "tab=Settings&click=Rooms"
@@ -157,7 +161,7 @@ for pr in ("settings-rooms", "settings-fixed-price", "holiday", "holiday-sheet",
            "schedule-tools", "schedule-copy", "phone-schedule-tools", "schedule-versions", "schedule-profiles", "schedule-restored", "phone-schedule-profiles",
            "window-card", "window-page", "window-drop", "window-editor", "window-editor-drop",
            "trvzb-room", "trvzb-editor", "trvzb-devices", "trvzb-schedule",
-           "room-at-target"):
+           "room-at-target", "card", "card-boost", "card-dark"):
     Image.open(f"{work}/{pr}.png").convert("RGB").save(f"{docs}/screenshots/raw/{pr}.png", optimize=True)
 Image.open(f"{work}/social.png").convert("RGB").resize((1280, 640), Image.LANCZOS).save(
     f"{docs}/logo/social-preview.png", optimize=True)
