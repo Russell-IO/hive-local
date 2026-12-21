@@ -23,7 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN, SIGNAL_ROOMS
-from ..helpers import area_name, poke_demand, room_sensor_temperature, sensor_reading
+from ..helpers import area_name, poke_demand, room_sensor_temperature, sensor_reading, user_context
 from ..valves import valve_sensor
 from ..valves.trv import valve_address
 from .rooms import (
@@ -159,7 +159,7 @@ class RoomManager:
         data: dict[str, Any] = {"entity_id": entity_id, ATTR_TEMPERATURE: temperature}
         if trvzb and not on_schedule:
             data["hvac_mode"] = "heat"
-        await self.hass.services.async_call("climate", "set_temperature", data, blocking=True)
+        await self.hass.services.async_call("climate", "set_temperature", data, blocking=True, context=user_context())
 
     def _transport(self, entity_id: str) -> str | None:
         """"zha" or "z2m" for a valve's device, or None."""
@@ -232,7 +232,9 @@ class RoomManager:
         if button is None:
             raise RoomError("This valve can't flash its light (no Identify button in Home Assistant)")
         try:
-            await self.hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+            await self.hass.services.async_call(
+                "button", "press", {"entity_id": button}, blocking=True, context=user_context()
+            )
         except HomeAssistantError as err:
             raise RoomError(f"The valve didn't respond: {err}") from err
 

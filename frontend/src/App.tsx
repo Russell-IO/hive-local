@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AccessContext, FULL_ACCESS, type Access } from "./access";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { Overview } from "./Overview";
@@ -28,6 +29,8 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export function App({ getHass, narrow, onToggleMenu }: Props) {
   const [devices, setDevices] = useState<Device[]>([]);
   const [limits, setLimits] = useState<Limits | null>(null);
+  // What this HA user may do (#130): a read-only user sees the heating without its controls.
+  const [access, setAccess] = useState<Access>(FULL_ACCESS);
   const [status, setStatus] = useState<StatusMap>({});
   const [tab, setTab] = useState<Tab>("overview");
   // Heating or hot water opened from its Overview card, and which of its tabs is showing.
@@ -41,10 +44,11 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
 
   useEffect(() => {
     getHass()
-      .callWS<{ devices: Device[]; limits: Limits }>({ type: "hive_local/devices" })
+      .callWS<{ devices: Device[]; limits: Limits; access?: Access }>({ type: "hive_local/devices" })
       .then((r) => {
         setDevices(r.devices);
         setLimits(r.limits);
+        if (r.access) setAccess(r.access);
       })
       .catch((e) => setError(errorText(e)));
 
@@ -102,9 +106,11 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
     setOpenedRoom(null);
   };
   const openedDevice = opened && devices.find((d) => d.entry_id === opened.entry);
-  const tabs = TABS;
+  // Settings change Hive Local's configuration: admins only (#130).
+  const tabs = access.admin ? TABS : TABS.filter((t) => t.id !== "settings");
 
   return (
+    <AccessContext.Provider value={access}>
     <div className="panel">
       <header>
         <div className="toolbar-row">
@@ -130,6 +136,11 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
 
       <main>
         {error && <div className="status error">{error}</div>}
+        {!access.control && devices.length > 0 && (
+          <div className="view-only-note">
+            <Icon name="eye-outline" /> View only: your Home Assistant user can't change the heating.
+          </div>
+        )}
         {!devices.length && !error && (
           <div className="empty-state">
             <Logo size={56} />
@@ -170,12 +181,12 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
             )}
             {tab === "devices" && devices.length > 0 && <Devices getHass={getHass} devices={devices} status={status} onOpenDevice={openDevice} />}
             {tab === "stats" && devices.length > 0 && <Stats getHass={getHass} devices={devices} />}
-            {tab === "settings" && devices.length > 0 && <Settings getHass={getHass} devices={devices} status={status} onSetup={() => setOnboarding(true)} />}
+            {tab === "settings" && access.admin && devices.length > 0 && <Settings getHass={getHass} devices={devices} status={status} onSetup={() => setOnboarding(true)} />}
           </>
         )}
       </main>
 
-      {onboarding && devices.length > 0 && (
+      {onboarding && access.admin && devices.length > 0 && (
         <Onboarding
           getHass={getHass}
           devices={devices}
@@ -188,5 +199,6 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
         />
       )}
     </div>
+    </AccessContext.Provider>
   );
 }

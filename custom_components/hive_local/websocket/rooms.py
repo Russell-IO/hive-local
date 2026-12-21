@@ -18,10 +18,12 @@ from ..rooms.room_preheat_controller import DATA_ROOM_PREHEAT, RoomPreheat
 from ..schedules import schedule_library
 from ..valves import valve_schedule
 from ..valves.valve_sensor_controller import SIGNAL_VALVE_SENSORS
+from .access import ADMIN, CONTROL, READ, access, room, valve
 from .common import ROOM, STILL_READING, get_library, is_being_read, mark_reading, rooms_handler
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/subscribe"})
+@access(READ)
 @callback
 def ws_rooms_subscribe(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     rooms: RoomManager = hass.data[DATA_ROOMS]
@@ -61,6 +63,7 @@ def ws_rooms_subscribe(hass: HomeAssistant, connection, msg: dict[str, Any]) -> 
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/candidates"})
+@access(READ)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_candidates(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -68,6 +71,7 @@ async def ws_rooms_candidates(hass, connection, msg: dict[str, Any], rooms: Room
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/suggest"})
+@access(READ)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_suggest(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -75,6 +79,7 @@ async def ws_rooms_suggest(hass, connection, msg: dict[str, Any], rooms: RoomMan
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/identify", vol.Required("entity_id"): str})
+@access(CONTROL, valve)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_identify(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -83,6 +88,7 @@ async def ws_rooms_identify(hass, connection, msg: dict[str, Any], rooms: RoomMa
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/valves"})
+@access(READ)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_valves(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -103,6 +109,7 @@ async def ws_rooms_valves(hass, connection, msg: dict[str, Any], rooms: RoomMana
         vol.Optional("window_detection"): bool,
     }
 )
+@access(ADMIN)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_save(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -114,6 +121,7 @@ async def ws_rooms_save(hass, connection, msg: dict[str, Any], rooms: RoomManage
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/delete"} | ROOM)
+@access(ADMIN)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_delete(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -133,6 +141,7 @@ async def ws_rooms_delete(hass, connection, msg: dict[str, Any], rooms: RoomMana
     }
     | ROOM
 )
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_set_target(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -147,6 +156,7 @@ async def ws_rooms_set_target(hass, connection, msg: dict[str, Any], rooms: Room
 @websocket_api.websocket_command(
     {vol.Required("type"): "hive_local/rooms/mode", vol.Required("mode"): vol.In(["schedule", "manual", "off"])} | ROOM
 )
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_mode(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -166,6 +176,7 @@ async def ws_rooms_mode(hass, connection, msg: dict[str, Any], rooms: RoomManage
     }
     | ROOM
 )
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_boost(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -174,6 +185,7 @@ async def ws_rooms_boost(hass, connection, msg: dict[str, Any], rooms: RoomManag
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/cancel_boost"} | ROOM)
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_cancel_boost(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -182,6 +194,7 @@ async def ws_rooms_cancel_boost(hass, connection, msg: dict[str, Any], rooms: Ro
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/back_to_schedule"} | ROOM)
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_back_to_schedule(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -196,6 +209,7 @@ async def ws_rooms_back_to_schedule(hass, connection, msg: dict[str, Any], rooms
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/rooms/schedule/get"} | ROOM)
+@access(READ)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_schedule_get(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -217,6 +231,7 @@ async def ws_rooms_schedule_get(hass, connection, msg: dict[str, Any], rooms: Ro
 @websocket_api.websocket_command(
     {vol.Required("type"): "hive_local/rooms/schedule/set", vol.Required("schedule"): dict} | ROOM
 )
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_schedule_set(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
@@ -240,6 +255,7 @@ async def ws_rooms_schedule_set(hass, connection, msg: dict[str, Any], rooms: Ro
     }
     | ROOM
 )
+@access(CONTROL, room)
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_preheat(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:

@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import BOOST_MIN_TEMP, CHANNEL_HEAT, CHANNEL_WATER, DOMAIN, HEAT_MAX
 from .data import HiveConfigEntry
+from .permissions import async_check
 from .protocol.z2m import BOOST_MAX_MINUTES
 from .schedules.schedule import ScheduleError
 
@@ -56,6 +57,14 @@ def _entries(hass: HomeAssistant, call: ServiceCall) -> list[HiveConfigEntry]:
     return entries
 
 
+async def _checked(hass: HomeAssistant, call: ServiceCall) -> list[HiveConfigEntry]:
+    """`_entries`, refusing a user who may not control them (#130: HA's read-only group).
+    Automations and scripts carry no user and run as before."""
+    entries = _entries(hass, call)
+    await async_check(hass, call.context, entries)
+    return entries
+
+
 def _entry(hass: HomeAssistant, call: ServiceCall) -> HiveConfigEntry:
     """The entry for `device_id`, or the only receiver if there's just one."""
     entries = _entries(hass, call)
@@ -68,6 +77,7 @@ def _entry(hass: HomeAssistant, call: ServiceCall) -> HiveConfigEntry:
 def async_register(hass: HomeAssistant) -> None:
     def boost(channel: str):
         async def handler(call: ServiceCall) -> None:
+            await _checked(hass, call)
             try:
                 await _entry(hass, call).runtime_data.async_boost(
                     channel, call.data.get(ATTR_MINUTES), call.data.get(ATTR_TEMPERATURE)
@@ -79,6 +89,7 @@ def async_register(hass: HomeAssistant) -> None:
 
     def cancel(channel: str):
         async def handler(call: ServiceCall) -> None:
+            await _checked(hass, call)
             try:
                 await _entry(hass, call).runtime_data.async_cancel_boost(channel)
             except ScheduleError as err:
@@ -91,20 +102,22 @@ def async_register(hass: HomeAssistant) -> None:
         until = call.data[ATTR_UNTIL]
         if until.tzinfo is None:
             until = until.replace(tzinfo=dt_util.get_default_time_zone())
+        entries = await _checked(hass, call)
         try:
-            for entry in _entries(hass, call):
+            for entry in entries:
                 await entry.runtime_data.async_set_holiday(until)
         except ScheduleError as err:
             raise ServiceValidationError(str(err)) from err
 
     async def cancel_holiday(call: ServiceCall) -> None:
-        for entry in _entries(hass, call):
+        for entry in await _checked(hass, call):
             await entry.runtime_data.holiday.async_cancel()
 
     async def set_away(call: ServiceCall) -> None:
         """Away until you're back (the Away switch): every receiver unless device_id says which."""
+        entries = await _checked(hass, call)
         try:
-            for entry in _entries(hass, call):
+            for entry in entries:
                 await entry.runtime_data.async_set_holiday(None)
         except ScheduleError as err:
             raise ServiceValidationError(str(err)) from err

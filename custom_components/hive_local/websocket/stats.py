@@ -17,6 +17,7 @@ from ..rooms.insights_controller import DATA_ROOM_INSIGHTS
 from ..settings import DATA_SETTINGS, HouseSettings
 from ..stats.history import async_outdoor, async_samples, channel_entity_id
 from ..stats.stats import summarise
+from .access import READ, access
 from .common import CHANNEL, ENTRY, ROOM, with_entry
 
 # Chart bucket length for each period: 15 min over a day, 1 h over a week, 6 h over a month.
@@ -30,6 +31,7 @@ STATS_BUCKETS = {1: timedelta(minutes=15), 7: timedelta(hours=1), 30: timedelta(
     | ENTRY
     | CHANNEL
 )
+@access(READ)
 @websocket_api.async_response
 @with_entry
 async def ws_stats(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -52,6 +54,7 @@ async def ws_stats(hass: HomeAssistant, connection, msg: dict[str, Any], entry: 
     }
     | ROOM
 )
+@access(READ)
 @websocket_api.async_response
 async def ws_rooms_stats(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """A room's history, from its climate entity (the valves heating, the room's temperature)."""

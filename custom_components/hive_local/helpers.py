@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any
 
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfTemperature
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import DOMAIN, SIGNAL_ROOMS, SIGNAL_STATUS
 from .rooms.rooms import average, room_sensors, sensor_value
+
+# The context of the user whose websocket command is running (#130; set by websocket/access.py),
+# so the services we call on their behalf carry it. None in background jobs.
+USER_CONTEXT: ContextVar[Context | None] = ContextVar("hive_local_user_context", default=None)
+
+
+def user_context() -> Context | None:
+    """The context of the user whose command is running now, for the services it calls."""
+    return USER_CONTEXT.get()
 
 
 def area_name(hass: HomeAssistant, entity_id: str) -> str | None:

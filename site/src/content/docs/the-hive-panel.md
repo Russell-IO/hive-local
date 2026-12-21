@@ -55,3 +55,13 @@ A short menu; each row shows what's set now and opens its own page.
 - **Heating cost:** your boiler, gas meter and gas price, with the estimated cost of an hour's heating at the top.
 - **Entities:** tidy up the duplicate entities ZHA and Zigbee2MQTT make.
 - **Setup:** run the first-run walkthrough again.
+
+## Who can change what
+
+Hive Local follows Home Assistant's own user permissions, the same as Home Assistant's climate controls:
+
+- **Administrators** can do everything.
+- **Other users** can change the heating, hot water and rooms (modes, targets, boosts, schedules, pre-heat, away) as long as Home Assistant lets them control the entities involved: the receiver's heating or hot water entity, and a room's climate entity and its valves. They can't change Hive Local's own configuration: setting up rooms, the Settings tab, tidying duplicate entities and saving or deleting schedule profiles are for administrators only, so the Settings tab is hidden for them.
+- **Read-only users** (Home Assistant's read-only group, for a wall tablet that only shows the heating) see every tab but Settings, with the controls left out or greyed and a "View only" note at the top. Hive Local refuses their changes before anything is sent to the receiver or a valve, and so do Hive Local's actions (such as `hive_local.boost_heating`) and voice commands. Automations and scripts aren't anyone's, so they run as before.
+
+Home Assistant's services that Hive Local calls on someone's behalf, such as setting a valve's temperature, carry that person, so the logbook says who did it. What Hive Local does by itself (pre-heat, rooms calling for heat, holidays running on, schedules) isn't anyone's.

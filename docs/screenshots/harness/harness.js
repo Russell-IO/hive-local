@@ -355,6 +355,8 @@ const hass = {
               ]
             : [{ entry_id: "e1", name: "Hive Receiver", model: "SLR2b", channels: ["heat", "water"], transport: "z2m" }],
           limits: { max_transitions: 6, heat_min: 1, heat_max: 32, boost_min_temp: 5, boost_max_minutes: 360, water_on: 22, water_off: 1 },
+          // ?access=readonly: a read-only HA user (#130); ?access=user: may control, not an admin.
+          access: { admin: !params.get("access"), control: params.get("access") !== "readonly" },
         };
       case "hive_local/rooms/candidates":
         return CANDIDATES;

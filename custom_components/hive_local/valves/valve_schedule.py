@@ -47,6 +47,7 @@ from ..const import (
     TRANSPORT_Z2M,
     VALVE_READ_TIMEOUT,
 )
+from ..helpers import user_context
 from ..rooms.room_manager import RoomManager
 from ..rooms.rooms import SONOFF_TRVZB, valve_kind
 from ..schedules.schedule import DAYS, validate
@@ -198,7 +199,7 @@ class TRVZBValve:
     async def async_set_schedule_mode(self, enabled: bool) -> None:
         await self.hass.services.async_call(
             "climate", "set_hvac_mode", {"entity_id": self.entity_id, "hvac_mode": "auto" if enabled else "heat"},
-            blocking=True,
+            blocking=True, context=user_context(),
         )
 
 

@@ -1,3 +1,4 @@
+import { useAccess } from "./access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DAYS,
@@ -67,6 +68,8 @@ export function ScheduleEditor({
   demandFor?: string | null;
   source?: ScheduleSource;
 }) {
+  // A user who can't change the heating (#130) sees the schedule but can't edit or save it.
+  const { control } = useAccess();
   const [schedule, setSchedule] = useState<Schedule>({});
   const [loaded, setLoaded] = useState<Schedule>({});
   const [day, setDay] = useState<Day>("monday");
@@ -235,7 +238,7 @@ export function ScheduleEditor({
   else if (mode === "boost") statusLine = "Boosting now. Your schedule carries on after the boost.";
 
   return (
-    <div className={`sched ${source?.embedded ? "embedded" : ""}`}>
+    <div className={`sched ${source?.embedded ? "embedded" : ""} ${control ? "" : "view-only"}`}>
       <div className="sched-head">
         <p className="sched-status muted">{statusLine}</p>
         <div className="sched-tools-wrap">
@@ -254,7 +257,7 @@ export function ScheduleEditor({
               <Icon name="download" />
               <span>Read</span>
             </button>
-            {which && (
+            {which && control && (
               <>
                 <button className="sched-tool" title="Earlier versions" aria-label="Earlier versions" onClick={() => setSheet("versions")} disabled={reading}>
                   <Icon name="history" />
@@ -266,7 +269,7 @@ export function ScheduleEditor({
                 </button>
               </>
             )}
-            <div className="sched-copy">
+            {control && <div className="sched-copy">
               <button className="sched-tool" title={`Copy ${label(day)} to…`} aria-label={`Copy ${label(day)} to…`} aria-expanded={menu} onClick={() => setMenu(!menu)} disabled={reading || !transitions.length}>
                 <Icon name="content-copy" />
                 <span>Copy day</span>
@@ -281,7 +284,7 @@ export function ScheduleEditor({
                   </div>
                 </>
               )}
-            </div>
+            </div>}
           </div>
         </div>
       </div>
@@ -310,7 +313,7 @@ export function ScheduleEditor({
           const end = transitions[i + 1]?.time ?? (nextFirst ? `${nextFirst} (${label(nextDay)})` : "00:00");
           const off = isOff(t);
           return (
-            <button key={i} className="slot" onClick={() => setEditing(i)} disabled={reading}>
+            <button key={i} className="slot" onClick={() => setEditing(i)} disabled={reading || !control}>
               <span
                 className={`slot-badge ${off ? "off" : ""}`}
                 style={off ? undefined : { borderColor: isWater ? "var(--hl-brand)" : heatColor(t.setpoint, range, limits) }}
@@ -318,17 +321,17 @@ export function ScheduleEditor({
                 {off ? <Icon name={isWater ? "power" : "snowflake"} /> : isWater ? "On" : `${t.setpoint}°`}
               </span>
               <span className="slot-time">{t.time} – {end}</span>
-              <Icon name="chevron-right" className="slot-chev" />
+              {control && <Icon name="chevron-right" className="slot-chev" />}
             </button>
           );
         })}
-        <button className="slot slot-add" onClick={() => { addTransition(); setEditing(transitions.length); }} disabled={reading || transitions.length >= max}>
+        {control && <button className="slot slot-add" onClick={() => { addTransition(); setEditing(transitions.length); }} disabled={reading || transitions.length >= max}>
           <span className="slot-badge add"><Icon name="plus" /></span>
           <span className="slot-time">{transitions.length >= max ? `${max} times a day at most` : "Add a time"}</span>
-        </button>
+        </button>}
       </div>
 
-      {dirty && (
+      {dirty && control && (
         <div className="sched-save">
           <Icon name="pencil-outline" className="sched-save-icon" />
           <span className="sched-changed" title={`Changed: ${changedDays.map(label).join(", ")}`}>

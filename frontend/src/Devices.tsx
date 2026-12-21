@@ -1,3 +1,4 @@
+import { useAccess } from "./access";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { useEscape } from "./api";
@@ -20,6 +21,7 @@ export function Devices({
 }) {
   const [valves, setValves] = useState<ValveInfo[] | null>(null);
   const [error, setError] = useState("");
+  const { admin } = useAccess();  // adding a receiver is HA's integration flow: admins only
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(() => {
@@ -50,11 +52,13 @@ export function Devices({
       )}
       {several && <p className="muted small">Each receiver is a heating zone.</p>}
 
-      <div className="fab-wrap">
-        <button className="fab" aria-label="Add a device" onClick={() => setAdding(true)}>
-          <Icon name="plus" />
-        </button>
-      </div>
+      {admin && (
+        <div className="fab-wrap">
+          <button className="fab" aria-label="Add a device" onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+          </button>
+        </div>
+      )}
       {adding && <AddDeviceSheet onClose={() => setAdding(false)} />}
     </div>
   );

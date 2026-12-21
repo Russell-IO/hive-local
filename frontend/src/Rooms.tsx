@@ -1,3 +1,4 @@
+import { useAccess } from "./access";
 import { useEffect, useRef, useState } from "react";
 import { BackToSchedule } from "./BackToSchedule";
 import { Icon } from "./Icon";
@@ -39,6 +40,7 @@ const ROOM_MODES: { id: RoomMode; label: string }[] = [
  * whether the valves use the room sensor, the valves, and Edit room.
  */
 export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room }) {
+  const { admin } = useAccess();
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -158,7 +160,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
         </ul>
       </div>
       <div className="room-sheet-actions">
-        <button className="ghost" onClick={() => setEditing(true)}><Icon name="pencil-outline" /> Edit room</button>
+        {admin && <button className="ghost" onClick={() => setEditing(true)}><Icon name="pencil-outline" /> Edit room</button>}
       </div>
       {editing && <RoomEditor getHass={getHass} room={room} onDone={() => setEditing(false)} dialog />}
     </section>

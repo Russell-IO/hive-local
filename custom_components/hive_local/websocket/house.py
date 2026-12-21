@@ -14,16 +14,19 @@ from ..data import HiveConfigEntry
 from ..schedules.schedule import ScheduleError
 from ..settings import DATA_SETTINGS, HouseSettings, SettingsError
 from ..tidy import DATA_TIDY
+from .access import ADMIN, CONTROL, READ, access, receivers
 from .common import loaded_entries
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/settings"})
+@access(READ)
 @websocket_api.async_response
 async def ws_settings(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     connection.send_result(msg["id"], await hass.data[DATA_SETTINGS].async_as_dict())
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/tidy"})
+@access(READ)
 @callback
 def ws_tidy(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """The ZHA / Z2M entities Hive Local's replace, and whether they're tidied away."""
@@ -31,12 +34,14 @@ def ws_tidy(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/tidy/apply"})
+@access(ADMIN)
 @websocket_api.async_response
 async def ws_tidy_apply(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     connection.send_result(msg["id"], await hass.data[DATA_TIDY].async_apply())
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/tidy/undo"})
+@access(ADMIN)
 @websocket_api.async_response
 async def ws_tidy_undo(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     connection.send_result(msg["id"], await hass.data[DATA_TIDY].async_undo())
@@ -53,6 +58,7 @@ async def ws_tidy_undo(hass: HomeAssistant, connection, msg: dict[str, Any]) -> 
         vol.Optional("onboarded"): bool,
     }
 )
+@access(ADMIN)
 @websocket_api.async_response
 async def ws_settings_set(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     settings: HouseSettings = hass.data[DATA_SETTINGS]
@@ -91,6 +97,7 @@ def _holiday_entries(hass: HomeAssistant, msg: dict[str, Any]) -> list[HiveConfi
         vol.Optional("channel"): str,  # ignored: a holiday covers the whole receiver
     }
 )
+@access(CONTROL, receivers)
 @websocket_api.async_response
 async def ws_holiday_set(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     until = None
@@ -117,6 +124,7 @@ async def ws_holiday_set(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         vol.Optional("channel"): str,
     }
 )
+@access(CONTROL, receivers)
 @websocket_api.async_response
 async def ws_holiday_cancel(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     try:

@@ -34,7 +34,13 @@ from ..data import HiveConfigEntry
 from ..protocol.z2m import BOOST_MAX_MINUTES, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
 from ..schedules import schedule_library
 from ..schedules.schedule import ScheduleError, split_rewrite, validate
+from .access import CONTROL, READ, access, as_dict, receiver_channel, receiver_settings
 from .common import CHANNEL, ENTRY, STILL_READING, get_library, is_being_read, loaded_entries, mark_reading, with_entry
+
+# The pre-heat settings' switches and numbers (hive_local/preheat goes through them).
+PREHEAT_ENTITIES = receiver_settings(
+    ("switch", "preheat"), ("number", "preheat_max_lead"), ("switch", "early_stop"), ("number", "early_stop_max_lead")
+)
 
 
 def _status(hass: HomeAssistant) -> dict[str, Any]:
@@ -56,6 +62,7 @@ def _status(hass: HomeAssistant) -> dict[str, Any]:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/devices"})
+@access(READ)
 @callback
 def ws_devices(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     connection.send_result(
@@ -80,11 +87,14 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "water_on": WATER_ON,
                 "water_off": WATER_OFF,
             },
+            # What this user may do (#130): the panel hides what it can't.
+            "access": as_dict(hass, connection.user),
         },
     )
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/subscribe"})
+@access(READ)
 @callback
 def ws_subscribe(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     @callback
@@ -99,6 +109,7 @@ def ws_subscribe(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/get"} | ENTRY | CHANNEL)
+@access(READ)
 @websocket_api.async_response
 @with_entry
 async def ws_get(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -114,6 +125,7 @@ async def ws_get(hass: HomeAssistant, connection, msg: dict[str, Any], entry: Hi
 @websocket_api.websocket_command(
     {vol.Required("type"): "hive_local/set", vol.Required("schedule"): dict} | ENTRY | CHANNEL
 )
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_set(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -141,6 +153,7 @@ async def ws_set(hass: HomeAssistant, connection, msg: dict[str, Any], entry: Hi
     | ENTRY
     | CHANNEL
 )
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_mode(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -157,6 +170,7 @@ async def ws_mode(hass: HomeAssistant, connection, msg: dict[str, Any], entry: H
     | ENTRY
     | CHANNEL
 )
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_boost(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -172,6 +186,7 @@ async def ws_boost(hass: HomeAssistant, connection, msg: dict[str, Any], entry: 
     | ENTRY
     | CHANNEL
 )
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_target(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -180,6 +195,7 @@ async def ws_target(hass: HomeAssistant, connection, msg: dict[str, Any], entry:
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/cancel_boost"} | ENTRY | CHANNEL)
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_cancel_boost(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -188,6 +204,7 @@ async def ws_cancel_boost(hass: HomeAssistant, connection, msg: dict[str, Any], 
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/back_to_schedule"} | ENTRY | CHANNEL)
+@access(CONTROL, receiver_channel)
 @websocket_api.async_response
 @with_entry
 async def ws_back_to_schedule(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -208,6 +225,7 @@ async def ws_back_to_schedule(hass: HomeAssistant, connection, msg: dict[str, An
     | ENTRY
     | CHANNEL  # the panel sends a channel with every command; pre-heat is heating only
 )
+@access(CONTROL, PREHEAT_ENTITIES)
 @websocket_api.async_response
 @with_entry
 async def ws_preheat(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -220,28 +238,28 @@ async def ws_preheat(hass: HomeAssistant, connection, msg: dict[str, Any], entry
         if entity_id is None:
             raise ScheduleError("The pre-heat switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg["enabled"] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg["enabled"] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     if "max_lead" in msg:
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_preheat_max_lead")
         if entity_id is None:
             raise ScheduleError("The pre-heat limit is missing")
         await hass.services.async_call(
-            "number", "set_value", {"entity_id": entity_id, "value": msg["max_lead"]}, blocking=True
+            "number", "set_value", {"entity_id": entity_id, "value": msg["max_lead"]}, blocking=True, context=connection.context(msg)
         )
     if "early_stop" in msg:
         entity_id = registry.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop")
         if entity_id is None:
             raise ScheduleError("The early stop switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg["early_stop"] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg["early_stop"] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     if "early_stop_max_lead" in msg:
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop_max_lead")
         if entity_id is None:
             raise ScheduleError("The early stop limit is missing")
         await hass.services.async_call(
-            "number", "set_value", {"entity_id": entity_id, "value": msg["early_stop_max_lead"]}, blocking=True
+            "number", "set_value", {"entity_id": entity_id, "value": msg["early_stop_max_lead"]}, blocking=True, context=connection.context(msg)
         )
     connection.send_result(msg["id"], entry.runtime_data.preheat.as_dict())
 
@@ -251,6 +269,7 @@ DEMAND_SWITCHES = {
     "outside_schedule": "room_demand_outside_schedule",
     "from_manual": "room_demand_from_manual",
 }
+DEMAND_ENTITIES = receiver_settings(*(("switch", key) for key in DEMAND_SWITCHES.values()))
 
 
 @websocket_api.websocket_command(
@@ -263,6 +282,7 @@ DEMAND_SWITCHES = {
     | ENTRY
     | CHANNEL
 )
+@access(CONTROL, DEMAND_ENTITIES)
 @websocket_api.async_response
 @with_entry
 async def ws_demand(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -277,7 +297,7 @@ async def ws_demand(hass: HomeAssistant, connection, msg: dict[str, Any], entry:
         if entity_id is None:
             raise ScheduleError("The rooms' switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg[field] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg[field] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     connection.send_result(msg["id"], entry.runtime_data.demand.as_dict())
 
@@ -288,6 +308,7 @@ DEFAULTS = {
     "boost_temperature": "boost_temperature",
     "frost_temperature": "frost_temperature",
 }
+DEFAULTS_ENTITIES = receiver_settings(*(("number", key) for key in DEFAULTS.values()))
 
 
 @websocket_api.websocket_command(
@@ -300,6 +321,7 @@ DEFAULTS = {
     | ENTRY
     | CHANNEL
 )
+@access(CONTROL, DEFAULTS_ENTITIES)
 @websocket_api.async_response
 @with_entry
 async def ws_defaults(hass: HomeAssistant, connection, msg: dict[str, Any], entry: HiveConfigEntry) -> None:
@@ -311,6 +333,7 @@ async def ws_defaults(hass: HomeAssistant, connection, msg: dict[str, Any], entr
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{msg['channel']}_{key}")
         if entity_id is None:
             raise ScheduleError("That setting isn't available on this channel")
-        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": msg[field]}, blocking=True)
+        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": msg[field]},
+                                       blocking=True, context=connection.context(msg))
     d = entry.runtime_data.boost_defaults(msg["channel"])
     connection.send_result(msg["id"], {"boost_minutes": d.minutes, "boost_temperature": d.temperature, "frost_temperature": d.frost})

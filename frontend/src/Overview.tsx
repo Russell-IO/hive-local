@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Controls, useAccess } from "./access";
 import { awayText, formatMinutes, formatUntil, roomsLabel, useEscape, useSender } from "./api";
 import { BackToSchedule } from "./BackToSchedule";
 import { HolidaySheet } from "./Holiday";
@@ -47,6 +48,7 @@ export function Overview({
     };
   }, [getHass]);
 
+  const { control } = useAccess();
   const channels = devices.flatMap((d) => d.channels.map((c) => ({ d, c, s: status[d.entry_id]?.[c]?.status ?? null })));
   const several = devices.length > 1;
 
@@ -61,8 +63,12 @@ export function Overview({
 
       {devices.length > 0 && (
         <>
-          <h3 className="home-section">Quick actions</h3>
-          <QuickActions getHass={getHass} devices={devices} status={status} rooms={rooms} />
+          {control && (
+            <>
+              <h3 className="home-section">Quick actions</h3>
+              <QuickActions getHass={getHass} devices={devices} status={status} rooms={rooms} />
+            </>
+          )}
 
           <h3 className="home-section">Your devices</h3>
           {filters.length > 2 && (
@@ -233,6 +239,7 @@ export function RoomCard({
   /** On the room's own page: not a link. */
   page?: boolean;
 }) {
+  const { control } = useAccess();
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -280,9 +287,11 @@ export function RoomCard({
             {room.current_temperature != null ? room.current_temperature.toFixed(1) : "–"}<span>°</span>
             <small>{room.temperature_source === "sensor" ? "Actual" : "Valves"}</small>
           </div>
-          <button className={`device-action ${boost ? "boosting" : ""}`} disabled={busy} onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
-            <Icon name="rocket-launch" /> {boost ? "Boosting" : "Boost"}
-          </button>
+          {control && (
+            <button className={`device-action ${boost ? "boosting" : ""}`} disabled={busy} onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
+              <Icon name="rocket-launch" /> {boost ? "Boosting" : "Boost"}
+            </button>
+          )}
         </div>
       </div>
       {error && <div className="status error">{error}</div>}
@@ -332,6 +341,7 @@ export function ChannelCard({
   page?: boolean;
 }) {
   const water = channel === "water";
+  const { control } = useAccess();
   const s = info?.status ?? null;
   const { busy, result, send } = useSender(getHass, device.entry_id, channel);
 
@@ -440,17 +450,20 @@ export function ChannelCard({
             {!water && <span>°</span>}
             <small>{water ? "Now" : "Actual"}</small>
           </div>
-          <button
-            className={`device-action ${boosting ? "boosting" : ""}`}
-            disabled={busy || !s}
-            onClick={(e) => { e.stopPropagation(); setSheet(true); }}
-          >
-            <Icon name={preheating ? "sun-clock" : demandFor ? "home-thermometer-outline" : "rocket-launch"} /> {preheating ? "Pre-heating" : demandFor ? "For rooms" : boosting ? "Boosting" : "Boost"}
-          </button>
+          {control && (
+            <button
+              className={`device-action ${boosting ? "boosting" : ""}`}
+              disabled={busy || !s}
+              onClick={(e) => { e.stopPropagation(); setSheet(true); }}
+            >
+              <Icon name={preheating ? "sun-clock" : demandFor ? "home-thermometer-outline" : "rocket-launch"} /> {preheating ? "Pre-heating" : demandFor ? "For rooms" : boosting ? "Boosting" : "Boost"}
+            </button>
+          )}
         </div>
       </div>
 
       {open && (
+      <Controls>
       <div className="device-body">
       {/* Heating: the target, up and down (water has no temperature). */}
       {!water && (
@@ -507,6 +520,7 @@ export function ChannelCard({
       </div>
 
       </div>
+      </Controls>
       )}
 
       {result?.kind === "error" && <div className="status error">{result.text}</div>}

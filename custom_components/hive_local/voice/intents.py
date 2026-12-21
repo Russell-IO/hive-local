@@ -18,10 +18,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import EVENT_COMPONENT_LOADED
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
 
 from ..const import BOOST_MIN_TEMP, CHANNEL_HEAT, CHANNEL_WATER, DOMAIN, HEAT_MAX
+from ..permissions import async_check
 from ..protocol.z2m import BOOST_MAX_MINUTES, MODE_BOOST, MODE_SCHEDULE
 from ..schedules.schedule import ScheduleError
 from . import voice as v
@@ -81,6 +83,15 @@ def _targets(hass: HomeAssistant, channel: str | None) -> list[_Target]:
     return [_Target(e, c, several) for e, c in found]
 
 
+async def _allowed(intent_obj: intent.Intent, targets: list[_Target]) -> list[_Target]:
+    """Refuse a user who may not control these receivers (#130: HA's read-only group)."""
+    try:
+        await async_check(intent_obj.hass, intent_obj.context, {id(t.entry): t.entry for t in targets}.values())
+    except Unauthorized as err:
+        raise intent.IntentHandleError("You're not allowed to change the heating") from err
+    return targets
+
+
 def _value(slots: dict[str, Any], name: str) -> Any:
     return slots[name]["value"] if name in slots else None
 
@@ -119,7 +130,7 @@ class BoostHandler(intent.IntentHandler):
                     f"The heating can boost to between {BOOST_MIN_TEMP:g} and {HEAT_MAX:g} degrees"
                 )
         said: list[str] = []
-        for target in _targets(intent_obj.hass, channel):
+        for target in await _allowed(intent_obj, _targets(intent_obj.hass, channel)):
             defaults = target.data.boost_defaults(target.channel)
             mins = minutes if minutes is not None else defaults.minutes
             temp = (temperature if temperature is not None else defaults.temperature) if target.channel == CHANNEL_HEAT else None
@@ -143,7 +154,7 @@ class CancelBoostHandler(intent.IntentHandler):
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
         slots = self.async_validate_slots(intent_obj.slots)
         channel = _value(slots, "channel")
-        boosting = [t for t in _targets(intent_obj.hass, channel) if t.boosting]
+        boosting = [t for t in await _allowed(intent_obj, _targets(intent_obj.hass, channel)) if t.boosting]
         if not boosting:
             return _speak(intent_obj, f"{v.capitalise(_targets(intent_obj.hass, channel)[0].name)} isn't boosting." if channel else "Nothing's boosting.")
         for target in boosting:
@@ -168,7 +179,7 @@ class ScheduleHandler(intent.IntentHandler):
         channel = _value(slots, "channel")
         changed: list[str] = []
         away: list[str] = []
-        for target in _targets(intent_obj.hass, channel):
+        for target in await _allowed(intent_obj, _targets(intent_obj.hass, channel)):
             mode = target.status.get("mode")
             if target.holiday:
                 away.append(target.name)

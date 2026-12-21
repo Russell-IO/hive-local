@@ -120,6 +120,11 @@ shot schedule-versions 900,900 "tab=Overview&open=1&click=Schedule&click=Earlier
 shot schedule-profiles 900,900 "tab=Overview&open=1&click=Schedule&click=Profiles"
 shot schedule-restored 900,860 "tab=Overview&open=1&click=Schedule&click=Earlier%20versions&click=Restore"
 shot phone-schedule-profiles 390,770 "tab=Overview&narrow=1&open=1&click=Schedule&click=Profiles"
+# A read-only Home Assistant user (#130): the heating without its controls.
+shot readonly-overview 900,760 "tab=Overview&access=readonly"
+shot readonly-heating 900,760 "tab=Overview&access=readonly&open=1"
+shot readonly-schedule 900,860 "tab=Overview&access=readonly&open=1&click=Schedule"
+shot readonly-room 900,760 "tab=Overview&access=readonly&room=Lounge"
 
 # Framed versions, the hero and the social preview.
 frame_h() { echo $((34 + $1 + 56 + 72)); }

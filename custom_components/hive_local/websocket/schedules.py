@@ -15,6 +15,7 @@ from ..rooms.room_manager import DATA_ROOMS
 from ..schedules import schedule_library
 from ..schedules.schedule import ScheduleError, validate
 from ..schedules.schedule_library_store import ScheduleLibrary
+from .access import ADMIN, READ, access
 from .common import get_library, loaded_entries
 
 # Which schedule: a receiver's channel, or a room's valves.
@@ -49,6 +50,7 @@ def _library_handler(func: Callable[[HomeAssistant, Any, dict[str, Any], Schedul
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hive_local/schedules"} | WHICH)
+@access(READ)
 @websocket_api.async_response
 @_library_handler
 def ws_schedules(hass, connection, msg: dict[str, Any], library: ScheduleLibrary, key: str) -> None:
@@ -63,6 +65,7 @@ def ws_schedules(hass, connection, msg: dict[str, Any], library: ScheduleLibrary
     }
     | WHICH
 )
+@access(ADMIN)
 @websocket_api.async_response
 @_library_handler
 def ws_schedules_profile_save(hass, connection, msg: dict[str, Any], library: ScheduleLibrary, key: str) -> None:
@@ -75,6 +78,7 @@ def ws_schedules_profile_save(hass, connection, msg: dict[str, Any], library: Sc
 @websocket_api.websocket_command(
     {vol.Required("type"): "hive_local/schedules/profile/delete", vol.Required("name"): str} | WHICH
 )
+@access(ADMIN)
 @websocket_api.async_response
 @_library_handler
 def ws_schedules_profile_delete(hass, connection, msg: dict[str, Any], library: ScheduleLibrary, key: str) -> None:

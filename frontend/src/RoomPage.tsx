@@ -1,3 +1,4 @@
+import { Controls } from "./access";
 import { useEffect, useState } from "react";
 import { RoomCard } from "./Overview";
 import { type DeviceTab, PageHeader } from "./PageHeader";
@@ -89,8 +90,10 @@ export function RoomPage({
             defaultTemp={heat?.boost_temperature ?? 21}
             page
           />
-          <RoomControl getHass={getHass} room={room} />
-          <RoomPreheatCard getHass={getHass} room={room} />
+          <Controls>
+            <RoomControl getHass={getHass} room={room} />
+            <RoomPreheatCard getHass={getHass} room={room} />
+          </Controls>
         </>
       )}
       {scheduleOpened && (

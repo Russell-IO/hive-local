@@ -4,6 +4,27 @@
    "object"
   ],
   "keys": {
+   "access": {
+    "type": [
+     "object"
+    ],
+    "keys": {
+     "admin": {
+      "type": [
+       "boolean"
+      ]
+     },
+     "control": {
+      "type": [
+       "boolean"
+      ]
+     }
+    },
+    "required": [
+     "admin",
+     "control"
+    ]
+   },
    "devices": {
     "type": [
      "array"
@@ -106,6 +127,7 @@
    }
   },
   "required": [
+   "access",
    "devices",
    "limits"
   ]

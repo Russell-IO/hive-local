@@ -1,3 +1,4 @@
+import { AccessContext, FULL_ACCESS, type Access } from "./access";
 import { useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ChannelCard, RoomCard } from "./Overview";
@@ -39,6 +40,7 @@ ha-card { height: 100%; overflow: hidden; }
 function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [limits, setLimits] = useState<Limits | null>(null);
+  const [access, setAccess] = useState<Access>(FULL_ACCESS);
   const [status, setStatus] = useState<StatusMap>({});
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [error, setError] = useState("");
@@ -46,10 +48,11 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
 
   useEffect(() => {
     getHass()
-      .callWS<{ devices: Device[]; limits: Limits }>({ type: "hive_local/devices" })
+      .callWS<{ devices: Device[]; limits: Limits; access?: Access }>({ type: "hive_local/devices" })
       .then((r) => {
         setDevices(r.devices);
         setLimits(r.limits);
+        if (r.access) setAccess(r.access);  // no Boost for a user who can't change the heating (#130)
       })
       .catch((e) => setError(errorText(e)));
     const subs = [
@@ -73,6 +76,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
     if (!room) return note("This room isn't in Hive Local any more. Pick another in the card's settings.");
     const heat = status[room.receiver ?? devices[0].entry_id]?.heat;
     return (
+      <AccessContext.Provider value={access}>
       <RoomCard
         getHass={getHass}
         room={room}
@@ -82,6 +86,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
         defaultTemp={heat?.boost_temperature ?? 21}
         onOpen={() => openInPanel({ room: room.id })}
       />
+      </AccessContext.Provider>
     );
   }
 
@@ -90,6 +95,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
   const channel = config.channel ?? device.channels[0];
   if (!device.channels.includes(channel)) return note(`${device.name} has no ${CHANNEL_LABEL[channel].toLowerCase()}.`);
   return (
+    <AccessContext.Provider value={access}>
     <ChannelCard
       getHass={getHass}
       device={device}
@@ -99,6 +105,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
       limits={limits}
       onOpen={() => openInPanel({ device: device.entry_id, channel })}
     />
+    </AccessContext.Provider>
   );
 }
 

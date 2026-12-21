@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { useEscape } from "./api";
 import { DAYS, errorText, type Day, type Hass, type Schedule } from "./types";
+import { useAccess } from "./access";
 
 /** A week as it was read from or written to the receiver or valves (hive_local/schedules). */
 interface Version {
@@ -159,6 +160,8 @@ export function ProfilesSheet({
   const profiles = library?.profiles ?? [];
   const presets = library?.presets ?? [];
   const empty = !DAYS.some((d) => current[d]?.length);
+  // Saving and deleting profiles changes Hive Local's own configuration: admins only (#130).
+  const { admin } = useAccess();
 
   const call = async (msg: Record<string, unknown>) => {
     setBusy(true);
@@ -184,6 +187,7 @@ export function ProfilesSheet({
 
   return (
     <Sheet title="Profiles" intro="Weeks you switch between, like Winter or Working from home, plus a recommended week to start from. Applying one shows it as unsaved changes; saving writes only the days that differ." onClose={onClose}>
+      {admin && (
       <form className="lib-save" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <span className="sheet-label">Save the schedule shown now as</span>
         <div className="lib-save-row">
@@ -194,6 +198,7 @@ export function ProfilesSheet({
           <span className="muted small">This replaces the profile of the same name.</span>
         )}
       </form>
+      )}
       {error && <div className="status error">{error}</div>}
       {saved && <div className="status ok">{saved}</div>}
       {library && !profiles.length && !presets.length && <p className="muted lib-empty">No profiles yet.</p>}
@@ -227,9 +232,9 @@ export function ProfilesSheet({
                   </button>
                 ) : (
                   <>
-                    <button className="round ghost" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p.name)} disabled={busy}>
+                    {admin && <button className="round ghost" aria-label={`Delete ${p.name}`} onClick={() => setConfirm(p.name)} disabled={busy}>
                       <Icon name="delete-outline" />
-                    </button>
+                    </button>}
                     <button onClick={() => onApply(p)} disabled={!days.length}>Apply</button>
                   </>
                 )}

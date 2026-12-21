@@ -1,5 +1,33 @@
 // HA theme variables pierce the shadow root, so the panel follows light/dark themes.
 export const styles = /* css */ `
+/* A user who can't change the heating (#130): controls sit in a disabled fieldset that doesn't affect the layout. */
+.hl-controls {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.hl-controls:disabled button,
+.hl-controls:disabled input,
+.hl-controls:disabled select {
+  cursor: default;
+}
+.view-only-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--divider-color);
+  border-radius: 10px;
+  background: var(--hl-soft);
+  color: var(--secondary-text-color);
+  font-size: 14px;
+}
+.view-only-note ha-icon {
+  --mdc-icon-size: 18px;
+}
 :host {
   /* One accent for everything that's on or active (heating, hot water, boosting, the selected tab):
      HA's heating orange. Heating and hot water share it. */

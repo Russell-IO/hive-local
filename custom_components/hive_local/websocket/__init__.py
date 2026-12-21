@@ -37,6 +37,9 @@ hive_local/rooms/preheat {room_id, enabled?, max_lead?, stop?} -> the room's pre
 Schedules on the room's valves (#5; valve_schedule.py):
 hive_local/rooms/schedule/get {room_id}            -> {"schedule", "complete", "differs": [days the valves disagree on], "valves": [per valve: days, error, clock, schedule_mode], "limits"}
 hive_local/rooms/schedule/set {room_id, schedule}  -> {"schedule", "commands", "valves": [per valve: commands, clock, error], "failed"}  (every valve, one command per day)
+Who may use each command (#130; access.py): reads are open to every user; commands that change a
+receiver, room or valve need control of every entity involved; configuration (rooms/save|delete,
+settings/set, tidy/apply|undo, schedules/profile/*) is admin only. `unauthorized` otherwise.
 Schedule versions and profiles (#7; schedule_library.py), for a receiver channel {entry_id, channel} or a room {room_id}:
 hive_local/schedules                    -> {"versions": [{id, at, source: read|write, schedule, complete}], "profiles": [{name, at, schedule}], "presets": [{name, description, schedule}] (built-in recommended weeks, never stored)}
 hive_local/schedules/profile/save {name, schedule} -> the same, plus "replaced"
@@ -48,6 +51,7 @@ from __future__ import annotations
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .access import access_of
 from .house import ws_holiday_cancel, ws_holiday_set, ws_settings, ws_settings_set, ws_tidy, ws_tidy_apply, ws_tidy_undo
 from .receiver import (
     ws_back_to_schedule,
@@ -127,4 +131,6 @@ def async_register(hass: HomeAssistant) -> None:
         ws_schedules_profile_save,
         ws_schedules_profile_delete,
     ):
+        if access_of(command) is None:  # every command says who may use it (#130)
+            raise RuntimeError(f"{command.__name__} has no access level")
         websocket_api.async_register_command(hass, command)
