@@ -16,6 +16,12 @@ Both ZHA and Zigbee2MQTT expose it as a number entity on the valve's device, and
   `prioritize_external_temperature_sensor`.
 - Zigbee2MQTT: unique ids `<ieee>_external_measured_room_sensor_zigbee2mqtt` (raw centi-°C,
   min -8000, max 3500) and `<ieee>_radiator_covered_zigbee2mqtt`.
+
+A Sonoff TRVZB on Zigbee2MQTT (#133) takes it in `external_temperature_input` (°C, 0-99.9) and
+uses it while its `temperature_sensor_select` is `remote_temperature`; with no new value for
+about 2 h (measured by users; not documented by Sonoff or zigbee-herdsman-converters) it says
+`remote_source_offline` and uses its own sensor. It has no "not used" value: letting go is
+setting the select back to `local_temperature`.
 """
 
 from __future__ import annotations
@@ -28,6 +34,14 @@ from .valve_entities import matches as entity_matches
 
 EXTERNAL = "external"
 COVERED = "covered"
+SELECT = "select"  # a TRVZB's temperature_sensor_select
+
+# A TRVZB's mode, passed where a Hive valve's radiator_covered goes.
+REMOTE = "remote"
+# Its temperature_sensor_select options.
+LOCAL_OPTION = "local_temperature"
+REMOTE_OPTION = "remote_temperature"
+OFFLINE_OPTION = "remote_source_offline"
 
 NOT_USED = -80.0  # °C (-8000 centi-°C): the valve uses its own sensor
 CHANGE = 0.2  # °C: send sooner than the refresh when the room moved this much
@@ -37,24 +51,28 @@ MARGIN = timedelta(minutes=5)
 INTERVALS = {
     False: (timedelta(minutes=30), timedelta(hours=3)),
     True: (timedelta(minutes=5), timedelta(minutes=30)),
+    REMOTE: (timedelta(minutes=5), timedelta(minutes=30)),  # well inside the TRVZB's ~2 h
 }
 # No radiator_covered switch: we can't tell the mode, so keep to the shorter limit.
 UNKNOWN_INTERVAL = timedelta(minutes=25)
 
-_EXTERNAL_KEYS = ("external_measured_room_sensor",)
+_EXTERNAL_KEYS = ("external_measured_room_sensor", "external_temperature_input")
 _EXTERNAL_TRANSLATIONS = ("external_temperature_sensor", "external_measured_room_sensor")
 _COVERED_KEYS = ("radiator_covered",)
 _COVERED_TRANSLATIONS = ("prioritize_external_temperature_sensor", "radiator_covered")
+_SELECT_KEYS = ("temperature_sensor_select",)
 
 # A valve's status, for the panel.
 USING = "using"  # the valve has the room sensor's temperature
 WAITING = "waiting"  # it should, but nothing has been taken yet (or the sensor's unavailable)
 UNSUPPORTED = "unsupported"  # no external sensor entity on the valve's device
 OFF = "off"  # the room has no sensor, or the room's toggle is off
+OFFLINE = "offline"  # a TRVZB says the remote sensor's offline: it's on its own reading again
 
 
 def entity_role(domain: str, unique_id: str | None, translation_key: str | None, entity_id: str) -> str | None:
-    """Which part an entity on a valve's device plays: EXTERNAL (number), COVERED (switch) or None."""
+    """Which part an entity on a valve's device plays: EXTERNAL (number), COVERED (switch),
+    SELECT (a TRVZB's select) or None."""
     def matches(keys: tuple[str, ...], translations: tuple[str, ...]) -> bool:
         return entity_matches(unique_id, translation_key, entity_id, keys, translations)
 
@@ -62,6 +80,8 @@ def entity_role(domain: str, unique_id: str | None, translation_key: str | None,
         return EXTERNAL
     if domain == "switch" and matches(_COVERED_KEYS, _COVERED_TRANSLATIONS):
         return COVERED
+    if domain == "select" and matches(_SELECT_KEYS, ()):
+        return SELECT
     return None
 
 
@@ -97,15 +117,16 @@ class Sent:
     at: datetime
 
 
-def intervals(covered: bool | None) -> tuple[timedelta, timedelta]:
-    """(least time between writes, when to refresh) for the valve's mode."""
+def intervals(covered: bool | str | None) -> tuple[timedelta, timedelta]:
+    """(least time between writes, when to refresh) for the valve's mode: radiator_covered
+    (True / False / None unknown) or REMOTE for a TRVZB."""
     if covered is None:
         return UNKNOWN_INTERVAL, UNKNOWN_INTERVAL
     least, most = INTERVALS[covered]
     return least, most - MARGIN
 
 
-def decide(last: Sent | None, temperature: float | None, covered: bool | None, now: datetime) -> float | None:
+def decide(last: Sent | None, temperature: float | None, covered: bool | str | None, now: datetime) -> float | None:
     """The value (°C) to write to a valve now, or None to leave it.
 
     temperature: the room sensor's reading, None when it's unavailable or the room
@@ -125,13 +146,19 @@ def decide(last: Sent | None, temperature: float | None, covered: bool | None, n
     return None
 
 
-def valve_status(*, wanted: bool, supported: bool, last: Sent | None, covered: bool | None, now: datetime) -> str:
-    """USING / WAITING / UNSUPPORTED / OFF for one valve."""
+def valve_status(
+    *, wanted: bool, supported: bool, last: Sent | None, covered: bool | str | None, now: datetime,
+    option: str | None = None,
+) -> str:
+    """USING / WAITING / OFFLINE / UNSUPPORTED / OFF for one valve. `option`: a TRVZB's
+    temperature_sensor_select, which has to read remote_temperature for it to be using it."""
     if not wanted:
         return OFF
     if not supported:
         return UNSUPPORTED
-    if last is None or last.value == NOT_USED:
+    if option == OFFLINE_OPTION:
+        return OFFLINE
+    if last is None or last.value == NOT_USED or (covered == REMOTE and option != REMOTE_OPTION):
         return WAITING
     least, refresh = intervals(covered)
     # Past the refresh plus the margin (or past the unknown-mode limit) the valve has dropped it.
@@ -141,12 +168,14 @@ def valve_status(*, wanted: bool, supported: bool, last: Sent | None, covered: b
 
 
 def room_status(statuses: list[str]) -> str | None:
-    """One line for a room from its valves' statuses: USING (all), "partly", WAITING,
-    UNSUPPORTED (none can), OFF, or None without valves."""
+    """One line for a room from its valves' statuses: OFFLINE (any: a problem), USING (all),
+    "partly", WAITING, UNSUPPORTED (none can), OFF, or None without valves."""
     if not statuses:
         return None
     if all(s == OFF for s in statuses):
         return OFF
+    if OFFLINE in statuses:
+        return OFFLINE
     if all(s == USING for s in statuses):
         return USING
     if any(s == USING for s in statuses):

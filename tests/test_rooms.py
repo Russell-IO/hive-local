@@ -126,16 +126,21 @@ def test_valve_kind(model, model_id, expected):
 
 def test_valve_capabilities():
     assert r.valve_capabilities("hive") == {"schedule", "room_sensor", "clock"}
-    assert r.valve_capabilities("sonoff_trvzb") == {"schedule"}  # pushed only; no room sensor yet
+    assert r.valve_capabilities("sonoff_trvzb") == {"schedule", "room_sensor"}  # #133
+    assert r.valve_capabilities("sonoff_trvzb", "z2m") == {"schedule", "room_sensor"}
+    assert r.valve_capabilities("sonoff_trvzb", "zha") == {"schedule"}  # its ZHA entities aren't handled yet
     assert r.valve_capabilities(None) == set()
 
 def test_room_capabilities_are_what_every_valve_can_do():
-    assert r.room_capabilities(["hive", "hive"]) == {"schedule", "room_sensor", "clock"}
-    assert r.room_capabilities(["hive", "sonoff_trvzb"]) == {"schedule"}
+    hive, trvzb, trvzb_zha = (r.valve_capabilities("hive"), r.valve_capabilities("sonoff_trvzb", "z2m"),
+                              r.valve_capabilities("sonoff_trvzb", "zha"))
+    assert r.room_capabilities([hive, hive]) == {"schedule", "room_sensor", "clock"}
+    assert r.room_capabilities([hive, trvzb]) == {"schedule", "room_sensor"}
+    assert r.room_capabilities([hive, trvzb_zha]) == {"schedule"}
     # A valve HA no longer knows (renamed or removed) takes nothing away: only a known
     # valve that can't do something does, as before there were other kinds.
-    assert r.room_capabilities(["hive", None]) == {"schedule", "room_sensor", "clock"}
-    assert r.room_capabilities(["sonoff_trvzb", None]) == {"schedule"}
+    assert r.room_capabilities([hive, None]) == {"schedule", "room_sensor", "clock"}
+    assert r.room_capabilities([trvzb, None]) == {"schedule", "room_sensor"}
     assert r.room_capabilities([None]) == {"schedule", "room_sensor", "clock"}
     assert r.room_capabilities([]) == {"schedule", "room_sensor", "clock"}
 

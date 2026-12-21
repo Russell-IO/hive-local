@@ -9,6 +9,10 @@ entity, at the rate valve_sensor.decide allows for its radiator_covered mode. Wh
 sensor goes unavailable, or the room stops pushing, the valve is cleared once (-80 °C, "not
 used") so it falls back to its own sensor. What was sent is kept in memory only: after a
 restart it's simply sent again.
+
+A Sonoff TRVZB (#133) is given the reading in its external_temperature_input and switched to
+it (temperature_sensor_select remote_temperature, again if someone puts it back); letting go
+sets the select back to local_temperature instead of writing -80.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from ..const import DOMAIN, SIGNAL_ROOMS
 from ..helpers import room_sensor_temperature
 from ..rooms.room_manager import RoomManager
-from ..rooms.rooms import ROOM_SENSOR, room_sensors
+from ..rooms.rooms import ROOM_SENSOR, SONOFF_TRVZB, room_sensors
 from . import valve_sensor as vs
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,21 +101,24 @@ class ValveSensors:
 
     # --- what each valve should have ---------------------------------------------
 
-    def entities(self, valve: str) -> tuple[str | None, str | None]:
-        """The valve device's external room sensor number and radiator_covered switch."""
+    def entities(self, valve: str) -> tuple[str | None, str | None, str | None]:
+        """The valve device's external room sensor number, radiator_covered switch (a Hive
+        valve) and temperature_sensor_select (a Sonoff TRVZB)."""
         if not self.rooms.supports(valve, ROOM_SENSOR):
-            return None, None  # not a Hive valve (a Sonoff TRVZB, #62)
+            return None, None, None
         registry = er.async_get(self.hass)
         entry = registry.async_get(valve)
-        number = switch = None
+        found: dict[str, str] = {}
         if entry and entry.device_id:
             for other in er.async_entries_for_device(registry, entry.device_id):
                 role = vs.entity_role(other.domain, other.unique_id, other.translation_key, other.entity_id)
-                if role == vs.EXTERNAL and number is None:
-                    number = other.entity_id
-                elif role == vs.COVERED and switch is None:
-                    switch = other.entity_id
-        return number, switch
+                if role is not None:
+                    found.setdefault(role, other.entity_id)
+        if self.rooms.valve_kind(valve) != SONOFF_TRVZB:
+            return found.get(vs.EXTERNAL), found.get(vs.COVERED), None
+        if vs.SELECT not in found:
+            return None, None, None  # without its sensor select (disabled in HA?) it can't switch to it
+        return found.get(vs.EXTERNAL), None, found[vs.SELECT]
 
     def _room_of(self, valve: str) -> dict[str, Any] | None:
         return next((room for room in self.rooms.rooms if valve in room["valves"]), None)
@@ -136,6 +143,14 @@ class ValveSensors:
             return None
         return state.state == STATE_ON
 
+    def _mode(self, switch: str | None, select: str | None) -> bool | str | None:
+        """What valve_sensor's rates go by: a TRVZB's REMOTE, else radiator_covered."""
+        return vs.REMOTE if select else self._covered(switch)
+
+    def _option(self, select: str | None) -> str | None:
+        state = self.hass.states.get(select) if select else None
+        return state.state if state else None
+
     # --- writing ---------------------------------------------------------------------
 
     async def async_check(self) -> None:
@@ -148,34 +163,53 @@ class ValveSensors:
 
     async def _async_valve(self, valve: str, now: datetime) -> bool:
         """Write to one valve if it's due. True if what it uses changed."""
-        number, switch = self.entities(valve)
+        number, switch, select = self.entities(valve)
         if number is None:
             self._sent.pop(valve, None)
             return False
+        temperature = self._temperature(self._room_of(valve))
+        value = vs.decide(self._sent.get(valve), temperature, self._mode(switch, select), now)
+        if value == vs.NOT_USED and select:
+            # A TRVZB has no "not used" value: back to its own sensor (whatever its number's
+            # doing). _sent stays until that works, so a failure is tried again next minute.
+            if not await self._async_call(valve, "select", "select_option", {"entity_id": select, "option": vs.LOCAL_OPTION}):
+                return False
+            self._sent.pop(valve, None)
+            _LOGGER.debug("%s: room sensor let go, the valve uses its own", valve)
+            return True
         state = self.hass.states.get(number)
         if state is None or state.state == STATE_UNAVAILABLE:
             return False  # gone for now: try again next time
-        last = self._sent.get(valve)
-        value = vs.decide(last, self._temperature(self._room_of(valve)), self._covered(switch), now)
-        if value is None:
-            return False
-        native = vs.native(value, state.attributes.get("min"), state.attributes.get("max"))
+        changed = False
+        if value is not None:
+            native = vs.native(value, state.attributes.get("min"), state.attributes.get("max"))
+            if not await self._async_call(valve, "number", "set_value", {"entity_id": number, "value": native}):
+                return False
+            if value == vs.NOT_USED:
+                self._sent.pop(valve, None)
+                _LOGGER.debug("%s: room sensor cleared, the valve uses its own", valve)
+            else:
+                self._sent[valve] = vs.Sent(value, now)
+                _LOGGER.debug("%s: room temperature %.1f °C sent to %s", valve, value, number)
+            changed = True
+        # A TRVZB given the room's reading uses it: switched to it, and again if it's back on its
+        # own sensor (someone changed it, it went "remote_source_offline", or Zigbee2MQTT
+        # hasn't read the select yet).
+        option = self._option(select)
+        if select and temperature is not None and valve in self._sent and option not in (vs.REMOTE_OPTION, STATE_UNAVAILABLE):
+            changed |= await self._async_call(valve, "select", "select_option", {"entity_id": select, "option": vs.REMOTE_OPTION})
+        return changed
+
+    async def _async_call(self, valve: str, domain: str, service: str, data: dict[str, Any]) -> bool:
+        """Call a service on a valve's entity; a failure is logged once per distinct error."""
         try:
-            await self.hass.services.async_call(
-                "number", "set_value", {"entity_id": number, "value": native}, blocking=True
-            )
+            await self.hass.services.async_call(domain, service, data, blocking=True)
         except (HomeAssistantError, ValueError) as err:
             if self._errors.get(valve) != str(err):
-                _LOGGER.warning("Couldn't give %s the room temperature (%s): %s", valve, number, err)
+                _LOGGER.warning("Couldn't give %s the room temperature (%s): %s", valve, data["entity_id"], err)
             self._errors[valve] = str(err)
             return False
         self._errors.pop(valve, None)
-        if value == vs.NOT_USED:
-            self._sent.pop(valve, None)
-            _LOGGER.debug("%s: room sensor cleared, the valve uses its own", valve)
-        else:
-            self._sent[valve] = vs.Sent(value, now)
-            _LOGGER.debug("%s: room temperature %.1f °C sent to %s", valve, value, number)
         return True
 
     # --- status ------------------------------------------------------------------------
@@ -183,7 +217,7 @@ class ValveSensors:
     @callback
     def valve_status(self, valve: str) -> dict[str, Any]:
         """For the panel: whether the valve uses its room's sensor, and what it was given."""
-        number, switch = self.entities(valve)
+        number, switch, select = self.entities(valve)
         room = self._room_of(valve)
         last = self._sent.get(valve)
         state = self.hass.states.get(number) if number else None
@@ -192,8 +226,9 @@ class ValveSensors:
                 wanted=self._wanted(room),
                 supported=number is not None,
                 last=last,
-                covered=self._covered(switch),
+                covered=self._mode(switch, select),
                 now=dt_util.utcnow(),
+                option=self._option(select),
             ),
             "external_sensor_sent": last.value if last else None,
             "external_sensor_reported": vs.celsius(state.state, state.attributes.get("min"), state.attributes.get("max"))
@@ -205,11 +240,13 @@ class ValveSensors:
     def diagnostics(self) -> dict[str, Any]:
         out = {}
         for valve in sorted({v for room in self.rooms.rooms for v in room["valves"]} | set(self._sent)):
-            number, switch = self.entities(valve)
+            number, switch, select = self.entities(valve)
             last = self._sent.get(valve)
             state = self.hass.states.get(number) if number else None
             out[valve] = {
                 "number": number,
+                "select": select,
+                "select_state": self._option(select),
                 "number_state": state.state if state else None,
                 "number_range": [state.attributes.get("min"), state.attributes.get("max")] if state else None,
                 "switch": switch,

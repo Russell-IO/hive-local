@@ -218,16 +218,18 @@ if (TWO)
     heating_valves: [], unavailable: [], lowest_battery: 52, battery_low: false,
   }));
 if (HOLIDAY === "open") ROOMS.forEach((r) => Object.assign(r, { away: true, mode: "off", frost: 12, heating: false }));
-// ?trvzb=1: the Bedroom's valve is a Sonoff TRVZB on Zigbee2MQTT (#62): it takes the room's schedule
-// but can't use the room sensor, so the editor has no sensor toggle and the valve heats to its own reading.
-const TRVZB = params.get("trvzb") === "1";
+// ?trvzb=1: the Bedroom's valve is a Sonoff TRVZB on Zigbee2MQTT (#62): it takes the room's schedule,
+// and the room sensor's reading (#133). ?trvzb=offline: it says the remote sensor's offline.
+const TRVZB_SENSOR = params.get("trvzb") === "offline" ? "offline" : "using";
+const TRVZB = params.has("trvzb");
 if (TRVZB) {
   const bedroom = ROOMS.find((r) => r.name === "Bedroom");
   Object.assign(bedroom, {
-    valves: ["climate.sonoff_valve"], sensors: ["sensor.study"], sensor_states: [{ entity_id: "sensor.study", name: "Study temperature", temperature: 18.4 }], capabilities: ["schedule"],
-    external_sensor: "unsupported", current_temperature: 17.6, temperature_source: "sensor", target: 20, target_range: null,
+    valves: ["climate.sonoff_valve"], sensors: ["sensor.study"], sensor_states: [{ entity_id: "sensor.study", name: "Study temperature", temperature: 18.4 }], capabilities: ["room_sensor", "schedule"],
+    external_sensor: TRVZB_SENSOR, current_temperature: 17.6, temperature_source: "sensor", target: 20, target_range: null,
     heating: true, heating_valves: ["climate.sonoff_valve"], lowest_battery: 88,
-    valve_states: [{ ...valve("climate.sonoff_valve", "Sonoff valve", 17.4, 20, "heating", 88), kind: "sonoff_trvzb", identify: false, external_sensor: "unsupported" }],
+    valve_states: [{ ...valve("climate.sonoff_valve", "Sonoff valve", 17.4, 20, "heating", 88), kind: "sonoff_trvzb", identify: false,
+                     external_sensor: TRVZB_SENSOR, external_sensor_sent: 18.4, external_sensor_reported: 18.4 }],
   });
 }
 // ?many=1 adds 13 more valves, for a big house.
@@ -247,7 +249,7 @@ const CANDIDATES = {
     { entity_id: "climate.study", name: "Study valve", area: "Study" },
     ...MANY,
   ].map((v) => ({ ...v, kind: "hive", capabilities: HIVE_CAN }))
-    .concat(TRVZB ? [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", area: "Bedroom", kind: "sonoff_trvzb", capabilities: ["schedule"] }] : []),
+    .concat(TRVZB ? [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", area: "Bedroom", kind: "sonoff_trvzb", capabilities: ["room_sensor", "schedule"] }] : []),
   sensors: [
     { entity_id: "sensor.lounge", name: "Lounge temperature", area: "Lounge", temperature: 19.6 },
     { entity_id: "sensor.bookshelf", name: "Bookshelf", area: "Lounge", temperature: 20.0 },

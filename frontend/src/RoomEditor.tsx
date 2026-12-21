@@ -313,13 +313,13 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
       .catch(() => {});
   }, [getHass]);
   const manyReceivers = (candidates?.receivers.length ?? 0) > 1;
-  // Only Hive valves can heat to the room sensor's reading (a Sonoff TRVZB can't yet, #62).
+  // Hive valves and Sonoff TRVZBs on Zigbee2MQTT can heat to the room sensor's reading (#133); a TRVZB on ZHA can't yet.
   const chosenValves = (candidates?.valves ?? []).filter((c) => valves.has(c.entity_id));
   const sensorCapable = (c: Candidate) => c.capabilities?.includes("room_sensor") ?? true;
   const canUseSensor = chosenValves.some(sensorCapable);
   const sensorText = chosenValves.every(sensorCapable)
     ? "The valves heat to the room temperature instead of their own reading, taken beside the radiator."
-    : "The Hive valves heat to the room temperature instead of their own reading. A Sonoff TRVZB keeps using its own.";
+    : "The valves that can heat to the room temperature do, instead of their own reading. A Sonoff TRVZB on ZHA keeps using its own.";
   // How the valves are doing with the saved sensor (not shown for unsaved changes).
   const sameSensors = !!room && room.sensors.length === sensors.size && room.sensors.every((s) => sensors.has(s));
   const editorNote = room && sameSensors && onValves && (room.sensor_on_valves ?? true) ? sensorNote(room) : null;

@@ -237,7 +237,7 @@ async def test_single_sensor_rooms_moved_over(hass: HomeAssistant, hass_storage)
 
 async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplog) -> None:
     """#62: a Sonoff TRVZB on Zigbee2MQTT goes in a room, takes the room's target and has the
-    room's schedule pushed to it; the room sensor on the valve leaves it alone."""
+    room's schedule pushed to it (its room sensor: test_room_sensor_on_trvzb)."""
     receiver = MockConfigEntry(domain="hive_local", title="Receiver", data={
         "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1"})
     receiver.add_to_hass(hass)
@@ -285,7 +285,7 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     msg = await ws(1, type="hive_local/rooms/candidates")
     valves = {v["entity_id"]: v for v in msg["result"]["valves"]}
     assert set(valves) == {trvzb, zha_trvzb, hive}
-    assert valves[trvzb]["kind"] == "sonoff_trvzb" and valves[trvzb]["capabilities"] == ["schedule"]
+    assert valves[trvzb]["kind"] == "sonoff_trvzb" and valves[trvzb]["capabilities"] == ["room_sensor", "schedule"]
     assert valves[hive]["capabilities"] == ["clock", "room_sensor", "schedule"]
     assert valves[zha_trvzb]["kind"] == "sonoff_trvzb"
 
@@ -301,9 +301,9 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     assert not msg["success"] and "Room A" in msg["error"]["message"]
     assert [r["name"] for r in rooms.rooms] == ["Room A"]
     status = rooms.status()["rooms"][0]
-    assert status["capabilities"] == ["schedule"] and status["has_schedule"] is False
+    assert status["capabilities"] == ["room_sensor", "schedule"] and status["has_schedule"] is False
     assert status["heating"] is True and status["valve_states"][0]["kind"] == "sonoff_trvzb"
-    # The room sensor isn't pushed into it.
+    # Without its remote temperature entities (see test_room_sensor_on_trvzb), nothing to push into.
     assert set_values == [] and status["external_sensor"] == "unsupported"
 
     msg = await ws(40, type="hive_local/rooms/set_target", room_id=room_id, temperature=22)
@@ -447,7 +447,7 @@ async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplo
     msg = await ws(80, type="hive_local/rooms/save", room_id=room_id, name="Room A", valves=[trvzb, hive], sensor=sensor)
     assert msg["success"], msg
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert rooms.status()["rooms"][0]["capabilities"] == ["schedule"]
+    assert rooms.status()["rooms"][0]["capabilities"] == ["room_sensor", "schedule"]
     assert [c.data["entity_id"] for c in set_values] == [hive_number]
 
     # Off (frost protection) and an open-window hold put the TRVZB on heat too; the Hive valve
@@ -588,3 +588,157 @@ async def test_room_sensor_on_valves(hass: HomeAssistant, hass_storage, freezer)
     assert rooms.rooms[0]["sensor_on_valves"] is False
     await _minutes(hass, freezer, 31)
     assert len(calls) == 2
+
+
+def _trvzb(hass: HomeAssistant, z2m, name: str, ieee: str) -> tuple[str, str, str]:
+    """A Sonoff TRVZB on Zigbee2MQTT with its remote temperature number and sensor select,
+    as Zigbee2MQTT 2.14 registers them (#133). Returns (climate, number, select)."""
+    valve = add_valve(hass, z2m, name, model="Zigbee thermostatic radiator valve", model_id="TRVZB",
+                      manufacturer="SONOFF", area_id=None, current=22.3, target=21, battery=90,
+                      identifiers={("mqtt", f"zigbee2mqtt_{ieee}")})
+    entities = er.async_get(hass)
+    device_id = entities.async_get(valve).device_id
+    number = entities.async_get_or_create(
+        "number", "zigbee_b", f"{ieee}_external_temperature_input_zigbee2mqtt", device_id=device_id,
+        suggested_object_id=f"{name}_external_temperature", config_entry=z2m).entity_id
+    hass.states.async_set(number, "0.0", {"min": 0, "max": 99.9, "step": 0.1, "unit_of_measurement": "°C"})
+    select = entities.async_get_or_create(
+        "select", "zigbee_b", f"{ieee}_temperature_sensor_select_zigbee2mqtt", device_id=device_id,
+        suggested_object_id=f"{name}_temperature_sensor", config_entry=z2m).entity_id
+    hass.states.async_set(select, "local_temperature",
+                          {"options": ["local_temperature", "remote_temperature", "remote_source_offline"]})
+    return valve, number, select
+
+
+async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """#133: a Sonoff TRVZB gets the room sensor's reading in its external_temperature_input and
+    is switched to it (temperature_sensor_select remote_temperature), and back to its own sensor
+    (local_temperature) whenever the room stops pushing it."""
+    receiver = MockConfigEntry(domain="hive_local", title="Receiver", data={
+        "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1"})
+    receiver.add_to_hass(hass)
+    zha = MockConfigEntry(domain="zigbee_a", title="ZHA")
+    zha.add_to_hass(hass)
+    z2m = MockConfigEntry(domain="zigbee_b", title="Zigbee2MQTT")
+    z2m.add_to_hass(hass)
+    office, office_number, office_select = _trvzb(hass, z2m, "office_valve", "0x0ceff6fffe000001")
+    study, study_number, study_select = _trvzb(hass, z2m, "study_valve", "0x0ceff6fffe000002")
+    hive = add_valve(hass, zha, "office_hive_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
+                     current=21, target=20, battery=80)
+    entities = er.async_get(hass)
+    sensor = entities.async_get_or_create(
+        "sensor", "zigbee_a", "office-temp", suggested_object_id="office_temperature", config_entry=zha).entity_id
+    hass.states.async_set(sensor, "19.93", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    hass_storage["hive_local.rooms"] = {"version": 1, "key": "hive_local.rooms", "data": {"rooms": [
+        {"id": "office", "name": "Office", "valves": [office, hive], "sensor": sensor, "receiver": receiver.entry_id},
+        {"id": "study", "name": "Study", "valves": [study], "sensor": sensor, "receiver": receiver.entry_id}]}}
+
+    calls: list[tuple[str, object]] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        calls.append((call.data["entity_id"], call.data["value"]))
+        hass.states.async_set(call.data["entity_id"], str(call.data["value"]), hass.states.get(call.data["entity_id"]).attributes)
+
+    failing: list[bool] = []
+
+    async def select_option(call: ServiceCall) -> None:
+        if failing and failing.pop():
+            raise HomeAssistantError("no reply from the valve")
+        calls.append((call.data["entity_id"], call.data["option"]))
+        hass.states.async_set(call.data["entity_id"], call.data["option"], hass.states.get(call.data["entity_id"]).attributes)
+
+    hass.services.async_register("number", "set_value", set_value)
+    hass.services.async_register("select", "select_option", select_option)
+    for service in ("set_temperature", "set_hvac_mode"):
+        async_mock_service(hass, "climate", service)
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    rooms = hass.data["hive_local_rooms"]
+
+    def status(room_id: str, valve: str) -> str:
+        room = next(r for r in rooms.status()["rooms"] if r["id"] == room_id)
+        return next(v for v in room["valve_states"] if v["entity_id"] == valve)["external_sensor"]
+
+    # The reading first, rounded and in °C, then the valve is switched to it.
+    assert calls.index((office_number, 19.9)) < calls.index((office_select, "remote_temperature"))
+    assert sorted(calls) == sorted([(office_number, 19.9), (office_select, "remote_temperature"),
+                                    (study_number, 19.9), (study_select, "remote_temperature")])
+    assert status("office", office) == "using"
+    # The TRVZB can use the room sensor now, so a room of them can too (#133).
+    assert "room_sensor" in next(r for r in rooms.status()["rooms"] if r["id"] == "study")["capabilities"]
+
+    # Someone puts it back on its own sensor: switched back at the next check, the value
+    # not re-sent before its time.
+    calls.clear()
+    hass.states.async_set(office_select, "local_temperature", hass.states.get(office_select).attributes)
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_select, "remote_temperature")]
+
+    # A change after 5 min is sent; then a refresh every 25 min.
+    calls.clear()
+    hass.states.async_set(sensor, "20.4", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    await _minutes(hass, freezer, 4)
+    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4)])
+    calls.clear()
+    await _minutes(hass, freezer, 25)
+    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4)])
+
+    # It says the remote sensor's offline: a problem the room shows, and switched back at the
+    # next check (it has the last value).
+    calls.clear()
+    hass.states.async_set(office_select, "remote_source_offline", hass.states.get(office_select).attributes)
+    assert status("office", office) == "offline"
+    assert next(r for r in rooms.status()["rooms"] if r["id"] == "office")["external_sensor"] == "offline"
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_select, "remote_temperature")] and status("office", office) == "using"
+
+    # Zigbee2MQTT hasn't read the select yet (unknown): sent, but not "using" until it reads
+    # remote, and switched to it.
+    calls.clear()
+    hass.states.async_set(office_select, "unknown", hass.states.get(office_select).attributes)
+    assert status("office", office) == "waiting"
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_select, "remote_temperature")]
+
+    # Its number goes unavailable while the room stops pushing: still back to its own sensor.
+    calls.clear()
+    hass.states.async_set(study_number, "unavailable")
+
+    # The sensor goes: back to its own sensor (no -80 written), once.
+    hass.states.async_set(sensor, "unavailable")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert sorted(calls) == sorted([(office_select, "local_temperature"), (study_select, "local_temperature")])
+    await _minutes(hass, freezer, 30)
+    assert len(calls) == 2
+    hass.states.async_set(study_number, "20.4", hass.states.get(study_number).attributes)
+
+    # Back, then the room's toggle off: its own sensor again.
+    calls.clear()
+    hass.states.async_set(sensor, "19.0", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (office_select, "remote_temperature") in calls and (office_number, 19.0) in calls
+    calls.clear()
+    failing.append(True)  # the first try doesn't reach it: tried again at the next check
+    await rooms.async_save_room({"name": "Office", "valves": [office, hive], "sensor": sensor,
+                                 "sensor_on_valves": False}, "office")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert calls == [] and hass.states.get(office_select).state == "remote_temperature"
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_select, "local_temperature")]
+    assert status("office", office) == "off"
+
+    # On again, then the TRVZB taken out of the room: its own sensor again.
+    await rooms.async_save_room({"name": "Office", "valves": [office, hive], "sensor": sensor,
+                                 "sensor_on_valves": True}, "office")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(office_select).state == "remote_temperature"
+    calls.clear()
+    await rooms.async_save_room({"name": "Office", "valves": [hive], "sensor": sensor}, "office")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert calls == [(office_select, "local_temperature")]
+
+    # The room deleted: its TRVZB back on its own sensor.
+    calls.clear()
+    await rooms.async_delete_room("study")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert calls == [(study_select, "local_temperature")]

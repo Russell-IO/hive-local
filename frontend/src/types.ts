@@ -163,7 +163,7 @@ export interface ValveState {
   battery: string | null; // the battery sensor's state, e.g. "85"
   identify?: boolean; // HA has an Identify button for it (Find flashes its light)
   /** Whether it heats to the room sensor's reading (issue #3). */
-  external_sensor?: "using" | "waiting" | "unsupported" | "off";
+  external_sensor?: "using" | "waiting" | "offline" | "unsupported" | "off";
   external_sensor_sent?: number | null; // °C last given to it
   external_sensor_reported?: number | null; // °C it reports holding (-80: its own sensor)
   radiator_covered?: boolean | null;
@@ -202,7 +202,7 @@ export interface Room {
   lowest_battery: number | null;
   battery_low: boolean;
   sensor_on_valves?: boolean; // push the sensor's reading into the valves (default on)
-  external_sensor?: "using" | "partly" | "waiting" | "unsupported" | "off" | null;
+  external_sensor?: "using" | "partly" | "waiting" | "offline" | "unsupported" | "off" | null;
   /** A room boost running now: the valves at `temperature` until `until` (ISO, local). */
   boost?: { until: string; temperature: number; remaining: number } | null;
   /** Like the room's climate entity: schedule (the valves' own), manual (hold the target) or off (5 °C). */

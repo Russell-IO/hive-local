@@ -45,7 +45,7 @@ ROOM_SENSOR = "room_sensor"
 CLOCK = "clock"
 ALL_CAPABILITIES = frozenset({SCHEDULE, ROOM_SENSOR, CLOCK})
 # A TRVZB's schedule is only pushed (trvzb.py); the room sensor on it is to come.
-_CAPABILITIES = {HIVE: ALL_CAPABILITIES, SONOFF_TRVZB: frozenset({SCHEDULE})}
+_CAPABILITIES = {HIVE: ALL_CAPABILITIES, SONOFF_TRVZB: frozenset({SCHEDULE, ROOM_SENSOR})}
 
 
 def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
@@ -54,18 +54,22 @@ def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
     return next((kind for kind, ids in _VALVE_IDS.items() if any(i in text for i in ids)), None)
 
 
-def valve_capabilities(kind: str | None) -> set[str]:
-    return set(_CAPABILITIES.get(kind, ()))
+def valve_capabilities(kind: str | None, transport: str | None = None) -> set[str]:
+    """What a kind of valve can do. A Sonoff TRVZB takes the room sensor on Zigbee2MQTT only
+    (#133: its ZHA quirk's entities aren't handled yet)."""
+    capabilities = set(_CAPABILITIES.get(kind, ()))
+    if kind == SONOFF_TRVZB and transport == "zha":
+        capabilities.discard(ROOM_SENSOR)
+    return capabilities
 
 
-def room_capabilities(kinds: list[str | None]) -> set[str]:
-    """What every valve in a room can do.
+def room_capabilities(valves: list[set[str] | None]) -> set[str]:
+    """What every valve in a room can do, from each valve's capabilities.
 
     A valve of no known kind (None: its entity renamed or its device removed in HA) takes
-    nothing away; only a known valve that can't do something (a Sonoff TRVZB, the room
-    sensor) does.
+    nothing away; only a known valve that can't do something (a Sonoff TRVZB, the clock) does.
     """
-    return set(ALL_CAPABILITIES).intersection(*(valve_capabilities(kind) for kind in kinds if kind is not None))
+    return set(ALL_CAPABILITIES).intersection(*(c for c in valves if c is not None))
 
 
 NAME_MAX = 40

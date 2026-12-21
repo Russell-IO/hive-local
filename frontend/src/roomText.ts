@@ -32,8 +32,13 @@ export function sensorNote(room: Room): { text: string; warn: boolean } | null {
   const names = (s: string) => room.valve_states.filter((v) => v.external_sensor === s).map((v) => v.name);
   if (room.external_sensor === "off") return { text: n === 1 ? "The valve uses its own sensor" : "The valves use their own sensors", warn: false };
   if (room.external_sensor === "using") return { text: n === 1 ? "The valve uses the room sensor" : "The valves use the room sensor", warn: false };
+  // A Sonoff TRVZB that stopped taking the room's reading (#133): it's switched back at the next check.
+  if (room.external_sensor === "offline") {
+    const lost = names("offline");
+    return { text: `${n === 1 ? "The valve" : lost.join(", ")} stopped taking the room temperature and ${lost.length === 1 ? "uses its own sensor" : "use their own sensors"} for now`, warn: true };
+  }
   if (room.external_sensor === "unsupported") {
-    // A Sonoff TRVZB (#62) can't take the room sensor's reading yet: not a fault, just how it heats.
+    // A Sonoff TRVZB on ZHA can't take the room sensor's reading yet (#133): not a fault, just how it heats.
     if (!(room.capabilities?.includes("room_sensor") ?? true)) return { text: n === 1 ? "The valve heats to its own reading" : "The valves heat to their own readings", warn: false };
     return { text: n === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor", warn: false };
   }

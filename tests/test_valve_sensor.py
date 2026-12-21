@@ -30,7 +30,13 @@ def sent(value, ago):
     ("switch", "0x0015bc001a010203_radiator_covered_zigbee2mqtt", None, "switch.lounge_valve_radiator_covered", vs.COVERED),
     # Renamed in HA, unique id still tells
     ("number", "0x01_external_measured_room_sensor_zigbee2mqtt", None, "number.my_box", vs.EXTERNAL),
+    # Sonoff TRVZB on Zigbee2MQTT (#133): the remote temperature and the sensor it uses
+    ("number", "0x0ceff6fffe123456_external_temperature_input_zigbee2mqtt", None,
+     "number.office_valve_external_temperature", vs.EXTERNAL),
+    ("select", "0x0ceff6fffe123456_temperature_sensor_select_zigbee2mqtt", None,
+     "select.office_valve_temperature_sensor", vs.SELECT),
     # Not ours
+    ("select", "0x0ceff6fffe123456_temperature_accuracy_zigbee2mqtt", None, "select.v_temperature_accuracy", None),
     ("number", "x-1-load_room_mean", "load_room_mean", "number.v_load_room_mean", None),
     ("sensor", "x-1-external_measured_room_sensor", None, "sensor.v_external_measured_room_sensor", None),
     ("switch", "x-1-window_open", None, "switch.v_window_open", None),
@@ -100,3 +106,37 @@ def test_valve_and_room_status():
     assert vs.room_status([vs.UNSUPPORTED]) == vs.UNSUPPORTED
     assert vs.room_status([vs.WAITING, vs.UNSUPPORTED]) == vs.WAITING
     assert vs.room_status([vs.OFF, vs.OFF]) == vs.OFF
+
+
+def test_trvzb_units():
+    # The TRVZB's external_temperature_input: °C, 0..99.9.
+    assert vs.native(19.43, 0, 99.9) == 19.4
+    assert vs.native(-3.0, 0, 99.9) == 0
+    assert vs.native(120, 0, 99.9) == 99.9
+    assert vs.celsius("19.4", 0, 99.9) == 19.4
+
+
+def test_trvzb_rates():
+    """A TRVZB (#133) falls back after about 2 h without a value: refreshed every 25 min,
+    sooner on a change, but not more often than every 5 min."""
+    assert vs.decide(None, 19.43, vs.REMOTE, T0) == 19.4
+    assert vs.decide(sent(19.0, 4 * MIN), 20.0, vs.REMOTE, T0) is None
+    assert vs.decide(sent(19.0, 5 * MIN), 20.0, vs.REMOTE, T0) == 20.0
+    assert vs.decide(sent(19.0, 10 * MIN), 19.1, vs.REMOTE, T0) is None
+    assert vs.decide(sent(19.0, 24 * MIN), 19.0, vs.REMOTE, T0) is None
+    assert vs.decide(sent(19.0, 25 * MIN), 19.0, vs.REMOTE, T0) == 19.0
+    # Sensor gone: let go once (the controller sets it back to its own sensor).
+    assert vs.decide(sent(19.4, MIN), None, vs.REMOTE, T0) == vs.NOT_USED
+
+
+def test_trvzb_status():
+    kw = dict(wanted=True, supported=True, covered=vs.REMOTE, now=T0, last=sent(19.0, 10 * MIN))
+    assert vs.valve_status(option=vs.REMOTE_OPTION, **kw) == vs.USING
+    # Sent, but not switched to it yet (or Zigbee2MQTT hasn't read the select): not using it.
+    assert vs.valve_status(option=vs.LOCAL_OPTION, **kw) == vs.WAITING
+    assert vs.valve_status(option="unknown", **kw) == vs.WAITING
+    # It says the remote sensor's offline: on its own reading again, a problem.
+    assert vs.valve_status(option=vs.OFFLINE_OPTION, **kw) == vs.OFFLINE
+    assert vs.room_status([vs.USING, vs.OFFLINE]) == vs.OFFLINE
+    # Not refreshed past 30 min: something's wrong.
+    assert vs.valve_status(option=vs.REMOTE_OPTION, **(kw | {"last": sent(19.0, 31 * MIN)})) == vs.WAITING

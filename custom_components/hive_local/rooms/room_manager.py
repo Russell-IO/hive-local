@@ -130,13 +130,23 @@ class RoomManager:
             return None  # only on ZHA or Zigbee2MQTT, where its schedule can reach it
         return kind
 
+    def valve_capabilities(self, entity_id: str) -> set[str] | None:
+        """What a valve can do (SCHEDULE, ROOM_SENSOR, CLOCK), by its kind and transport; None
+        for a valve of no known kind."""
+        if (kind := self.valve_kind(entity_id)) is None:
+            return None
+        entry = er.async_get(self.hass).async_get(entity_id)
+        device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
+        address = valve_address(device.identifiers) if device else None
+        return valve_capabilities(kind, address[0] if address else None)
+
     def supports(self, entity_id: str, capability: str) -> bool:
         """Whether a valve can do one of rooms' capabilities (SCHEDULE, ROOM_SENSOR, CLOCK).
 
         A valve of no known kind (renamed or removed in HA) isn't ruled out: it's tried as before.
         """
-        kind = self.valve_kind(entity_id)
-        return kind is None or capability in valve_capabilities(kind)
+        capabilities = self.valve_capabilities(entity_id)
+        return capabilities is None or capability in capabilities
 
     async def async_set_valve(self, entity_id: str, temperature: float) -> None:
         """Set one valve to temperature (room target, boost, pre-heat, open-window hold). Raises
@@ -170,7 +180,7 @@ class RoomManager:
 
     def capabilities(self, room_id: str) -> set[str]:
         """What every valve in the room can do."""
-        return room_capabilities([self.valve_kind(v) for v in self._room(room_id)["valves"]])
+        return room_capabilities([self.valve_capabilities(v) for v in self._room(room_id)["valves"]])
 
     @callback
     def candidates(self) -> dict[str, list[dict[str, Any]]]:
@@ -180,7 +190,7 @@ class RoomManager:
             if (kind := self.valve_kind(state.entity_id)) is None:
                 continue
             valves.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id),
-                           "kind": kind, "capabilities": sorted(valve_capabilities(kind))})
+                           "kind": kind, "capabilities": sorted(self.valve_capabilities(state.entity_id) or ())})
         for state in self.hass.states.async_all("sensor"):
             if state.attributes.get("device_class") == "temperature":
                 # Its reading now, shown beside it in the room editor's list (#23).
@@ -279,7 +289,7 @@ class RoomManager:
         out = []
         for room in self.rooms:
             valves = [self._valve(v) for v in room["valves"]]
-            capabilities = room_capabilities([v["kind"] for v in valves])
+            capabilities = room_capabilities([self.valve_capabilities(v) for v in room["valves"]])
             sensors = []
             for entity_id in room_sensors(room):
                 state = self.hass.states.get(entity_id)

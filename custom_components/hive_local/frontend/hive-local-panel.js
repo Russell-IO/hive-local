@@ -9229,6 +9229,13 @@ function le(e) {
 		text: t === 1 ? "The valve uses the room sensor" : "The valves use the room sensor",
 		warn: !1
 	};
+	if (e.external_sensor === "offline") {
+		let e = n("offline");
+		return {
+			text: `${t === 1 ? "The valve" : e.join(", ")} stopped taking the room temperature and ${e.length === 1 ? "uses its own sensor" : "use their own sensors"} for now`,
+			warn: !0
+		};
+	}
 	if (e.external_sensor === "unsupported") return e.capabilities?.includes("room_sensor") ?? !0 ? {
 		text: t === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor",
 		warn: !1
@@ -12022,7 +12029,7 @@ function kt({ getHass: e, room: t, onDone: n, dialog: r }) {
 	(0, f.useEffect)(() => {
 		e().callWS({ type: "hive_local/rooms/candidates" }).then(a).catch((e) => k(E(e))), e().callWS({ type: "hive_local/rooms/valves" }).then((e) => A(new Map(e.valves.map((e) => [e.entity_id, e])))).catch(() => {});
 	}, [e]);
-	let j = (i?.receivers.length ?? 0) > 1, M = (i?.valves ?? []).filter((e) => u.has(e.entity_id)), te = (e) => e.capabilities?.includes("room_sensor") ?? !0, ne = M.some(te), re = M.every(te) ? "The valves heat to the room temperature instead of their own reading, taken beside the radiator." : "The Hive valves heat to the room temperature instead of their own reading. A Sonoff TRVZB keeps using its own.", ie = !!t && t.sensors.length === m.size && t.sensors.every((e) => m.has(e)), ae = t && ie && g && (t.sensor_on_valves ?? !0) ? le(t) : null, oe = async (t) => {
+	let j = (i?.receivers.length ?? 0) > 1, M = (i?.valves ?? []).filter((e) => u.has(e.entity_id)), te = (e) => e.capabilities?.includes("room_sensor") ?? !0, ne = M.some(te), re = M.every(te) ? "The valves heat to the room temperature instead of their own reading, taken beside the radiator." : "The valves that can heat to the room temperature do, instead of their own reading. A Sonoff TRVZB on ZHA keeps using its own.", ie = !!t && t.sensors.length === m.size && t.sensors.every((e) => m.has(e)), ae = t && ie && g && (t.sensor_on_valves ?? !0) ? le(t) : null, oe = async (t) => {
 		w(!0), k("");
 		try {
 			await e().callWS(t), n();

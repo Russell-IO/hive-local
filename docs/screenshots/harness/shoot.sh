@@ -55,6 +55,8 @@ shot trvzb-room 900,860 "tab=Overview&trvzb=1&room=Bedroom"
 shot trvzb-editor 900,1100 "tab=Overview&trvzb=1&room=Bedroom&click=Edit%20room"
 shot trvzb-devices 900,900 "tab=Devices&trvzb=1"
 shot trvzb-schedule 900,900 "tab=Overview&trvzb=1&room=Bedroom&click=Schedule"
+# #133: the TRVZB stopped taking the room temperature (remote_source_offline).
+shot trvzb-offline 900,860 "tab=Overview&trvzb=offline&room=Bedroom"
 # A room at its target gets the tick the heating has.
 shot room-at-target 900,760 "tab=Overview"
 shot stats 900,780 "tab=Stats"
@@ -169,7 +171,7 @@ for pr in ("settings-rooms", "settings-fixed-price", "holiday", "holiday-sheet",
            "onboarding-rooms", "onboarding-demand", "onboarding-tidy", "onboarding-outside", "onboarding-done", "phone-onboarding",
            "schedule-tools", "schedule-copy", "phone-schedule-tools", "schedule-versions", "schedule-profiles", "schedule-restored", "phone-schedule-profiles",
            "window-card", "window-page", "window-drop", "window-editor", "window-editor-drop",
-           "trvzb-room", "trvzb-editor", "trvzb-devices", "trvzb-schedule",
+           "trvzb-room", "trvzb-editor", "trvzb-devices", "trvzb-schedule", "trvzb-offline",
            "room-at-target", "card", "card-boost", "card-dark"):
     Image.open(f"{work}/{pr}.png").convert("RGB").save(f"{docs}/screenshots/raw/{pr}.png", optimize=True)
 Image.open(f"{work}/social.png").convert("RGB").resize((1280, 640), Image.LANCZOS).save(
