@@ -732,11 +732,13 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     assert (office_select, "remote_temperature") in calls and (office_number, 19.0) in calls
     assert (hive_number, 19.0) in calls
     calls.clear()
-    failing.append(True)  # the first try doesn't reach it: tried again at the next check
+    failing.append(True)  # the first try doesn't reach it: tried again after 5 min (not every minute)
     await rooms.async_save_room({"name": "Office", "valves": [office, hive], "sensor": sensor,
                                  "sensor_on_valves": False}, "office")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert calls == [(hive_number, -80.0)] and hass.states.get(office_select).state == "remote_temperature"
+    await _minutes(hass, freezer, 4)
+    assert calls == [(hive_number, -80.0)]
     await _minutes(hass, freezer, 1)
     assert calls == [(hive_number, -80.0), (office_select, "local_temperature")]
     assert status("office", office) == "off"

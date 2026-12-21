@@ -204,20 +204,24 @@ class ValveSensors:
         temperature = self._temperature(self._room_of(valve)) if number else None
         if temperature is None:
             return await self._async_let_go(valve, select, option, least, now)
-        self._releasing.pop(valve, None)
         state = self.hass.states.get(number)  # type: ignore[arg-type]
         if state is None or state.state == STATE_UNAVAILABLE:
             return False  # gone for now: try again next time
+        # Held to what the valve takes (0-99.9 °C) before comparing, so a reading outside it
+        # isn't a change every time, and what's kept is what it got.
+        low, high = state.attributes.get("min"), state.attributes.get("max")
+        temperature = vs.celsius(vs.native(temperature, low, high), low, high)
         last = self._sent.get(valve)
         if option == vs.OFFLINE_OPTION and last is not None and now - last.at >= least:
             last = None  # it gave up on the last value: send one now, not at the next refresh
         changed = False
         value = vs.decide(last, temperature, vs.REMOTE, now)
         if value is not None:
-            native = vs.native(value, state.attributes.get("min"), state.attributes.get("max"))
+            native = vs.native(value, low, high)
             if not await self._async_call(valve, "number", "set_value", {"entity_id": number, "value": native}):
                 return False
             self._sent[valve] = vs.Sent(value, now)
+            self._releasing.pop(valve, None)  # given the reading again: no longer being let go
             _LOGGER.debug("%s: room temperature %.1f °C sent to %s", valve, value, number)
             changed = True
         # Given the reading, it uses it: switched to it, and again (not more often than its least
@@ -245,9 +249,9 @@ class ValveSensors:
         asked = self._releasing.get(valve)
         if option == STATE_UNAVAILABLE or (asked is not None and now - asked < least):
             return False
+        self._releasing[valve] = now  # asked (if it fails, asked again after the least interval)
         if not await self._async_call(valve, "select", "select_option", {"entity_id": select, "option": vs.LOCAL_OPTION}):
-            return False  # tried again next minute
-        self._releasing[valve] = now
+            return False
         self._sent.pop(valve, None)
         self._switched.pop(valve, None)
         _LOGGER.debug("%s: room sensor let go, the valve uses its own", valve)
@@ -259,7 +263,7 @@ class ValveSensors:
             await self.hass.services.async_call(domain, service, data, blocking=True)
         except (HomeAssistantError, ValueError) as err:
             if self._errors.get(valve) != str(err):
-                _LOGGER.warning("Couldn't give %s the room temperature (%s): %s", valve, data["entity_id"], err)
+                _LOGGER.warning("Couldn't call %s.%s on %s for %s's room sensor: %s", domain, service, data["entity_id"], valve, err)
             self._errors[valve] = str(err)
             return False
         self._errors.pop(valve, None)
@@ -292,7 +296,7 @@ class ValveSensors:
 
     def diagnostics(self) -> dict[str, Any]:
         out = {}
-        for valve in sorted({v for room in self.rooms.rooms for v in room["valves"]} | set(self._sent)):
+        for valve in sorted({v for room in self.rooms.rooms for v in room["valves"]} | set(self._sent) | set(self._releasing)):
             number, switch, select = self.entities(valve)
             last = self._sent.get(valve)
             state = self.hass.states.get(number) if number else None
@@ -300,6 +304,7 @@ class ValveSensors:
                 "number": number,
                 "select": select,
                 "select_state": self._option(select),
+                "releasing": self._releasing[valve].isoformat() if valve in self._releasing else None,
                 "number_state": state.state if state else None,
                 "number_range": [state.attributes.get("min"), state.attributes.get("max")] if state else None,
                 "switch": switch,

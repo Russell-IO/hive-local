@@ -156,8 +156,8 @@ def valve_status(
         return OFF
     if not supported:
         return UNSUPPORTED
-    if option == OFFLINE_OPTION:
-        return OFFLINE
+    if option == OFFLINE_OPTION and last is not None:
+        return OFFLINE  # (only one Hive Local gave the reading to: else not ours to warn about)
     if last is None or last.value == NOT_USED or (covered == REMOTE and option != REMOTE_OPTION):
         return WAITING
     least, refresh = intervals(covered)

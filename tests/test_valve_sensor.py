@@ -137,6 +137,8 @@ def test_trvzb_status():
     assert vs.valve_status(option="unknown", **kw) == vs.WAITING
     # It says the remote sensor's offline: on its own reading again, a problem.
     assert vs.valve_status(option=vs.OFFLINE_OPTION, **kw) == vs.OFFLINE
+    # Never given it by Hive Local (after a restart, or someone else's setting): not ours to warn about.
+    assert vs.valve_status(option=vs.OFFLINE_OPTION, **(kw | {"last": None})) == vs.WAITING
     assert vs.room_status([vs.USING, vs.OFFLINE]) == vs.OFFLINE
     # Not refreshed past 30 min: something's wrong.
     assert vs.valve_status(option=vs.REMOTE_OPTION, **(kw | {"last": sent(19.0, 31 * MIN)})) == vs.WAITING
