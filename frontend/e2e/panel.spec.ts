@@ -111,8 +111,8 @@ for (const scene of scenes) {
     // ...and on the panel, no Settings and no control by name.
     if (readOnly) {
       if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
-      // A boosted room still says so, without its Boost button.
-      if (/roomboost=1/.test(scene.query)) await expect(page.locator(".view-only:visible", { hasText: "Boosting" })).toHaveCount(1);
+      // A boosted room still says so (under its name), without its Boost button.
+      if (/roomboost=1/.test(scene.query)) await expect(page.locator(".room-device", { hasText: "Lounge" }).getByText("Boost · 42 min left")).toBeVisible();
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
       for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save", "Lower the target", "Raise the target"]) {
         await expect(page.getByRole("button", { name: label, exact: true }).filter({ visible: true })).toHaveCount(0);
