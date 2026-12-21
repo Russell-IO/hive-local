@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { InsightsCard } from "./Insights";
+import { ReadOnly } from "./ReadOnly";
 import {
   connectionLost,
   errorText,
@@ -116,6 +117,8 @@ function rows(data: StatsData): Row[] {
  * page passes `channel` to show just that receiver's heating or hot water.
  */
 export function Stats({ getHass, devices, channel: fixedChannel, roomId }: { getHass: () => Hass; devices: Device[]; channel?: Channel; roomId?: string }) {
+  // A view-only user (#130) can't reach Settings, so the hints pointing there are left out.
+  const readOnly = useContext(ReadOnly);
   // A room's page shows the room's own history (its climate entity), like a channel's.
   const fixed = fixedChannel ?? (roomId ? "heat" : undefined);
   const [entryId, setEntryId] = useState(devices[0]?.entry_id);
@@ -257,11 +260,11 @@ export function Stats({ getHass, devices, channel: fixedChannel, roomId }: { get
               An estimate: the boiler's time on × {cost.kw.toFixed(1)} kW × {unitPrice(cost.price, cost.currency)} per kWh, at today's price.{" "}
               {cost.basis === "meter"
                 ? "The kW is the boiler's average while on, learned from your gas meter."
-                : `The kW is 40% of the boiler's ${cost.boiler_kw ?? "?"} kW rating, as a modulating boiler rarely runs flat out. Pick a gas meter in Settings for a closer figure.`}
+                : `The kW is 40% of the boiler's ${cost.boiler_kw ?? "?"} kW rating, as a modulating boiler rarely runs flat out.${readOnly ? "" : " Pick a gas meter in Settings for a closer figure."}`}
             </p>
           )}
           {roomId && <InsightsCard insights={shown.insights} />}
-          {!water && shown.outdoor_entity == null && (
+          {!water && !readOnly && shown.outdoor_entity == null && (
             <p className="history-hint muted small">
               To see the temperature outside here, pick a weather entity or outdoor sensor in the Settings tab.
             </p>

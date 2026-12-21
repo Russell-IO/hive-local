@@ -280,6 +280,8 @@ export function RoomCard({
             {room.current_temperature != null ? room.current_temperature.toFixed(1) : "–"}<span>°</span>
             <small>{room.temperature_source === "sensor" ? "Actual" : "Valves"}</small>
           </div>
+          {/* A view-only user (#130) still sees that the room is boosted, without the button. */}
+          {boost && <span className="device-action boosting view-only"><Icon name="rocket-launch" /> Boosting</span>}
           <button className={`device-action write ${boost ? "boosting" : ""}`} disabled={busy} onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
             <Icon name="rocket-launch" /> {boost ? "Boosting" : "Boost"}
           </button>

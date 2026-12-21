@@ -89,8 +89,14 @@ for (const scene of scenes) {
       );
       expect(texts.length, "no cards").toBeGreaterThan(0);
       for (const t of texts) expect(t.length, `a card rendered almost nothing: ${t}`).toBeGreaterThan(30);
-      // Everyone else gets the card's Boost (so the view-only check can't pass by hiding it for all).
-      if (!readOnly) await expect(page.locator(".write:visible").first()).toBeVisible();
+      // Each card shows its device (the shadow root's text includes the stylesheet, so the length
+      // check alone can't tell an empty card), and everyone else gets each card's Boost (so the
+      // view-only check can't pass by hiding it for all).
+      const cards = page.locator("hive-local-card");
+      for (let i = 0; i < (await cards.count()); i++) {
+        await expect(cards.nth(i).locator(".device-name").first()).toBeVisible();
+        if (!readOnly) await expect(cards.nth(i).locator(".write:visible").first()).toBeVisible();
+      }
       return;
     }
 
@@ -105,6 +111,8 @@ for (const scene of scenes) {
     // ...and on the panel, no Settings and no control by name.
     if (readOnly) {
       if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
+      // A boosted room still says so, without its Boost button.
+      if (/roomboost=1/.test(scene.query)) await expect(page.locator(".view-only:visible", { hasText: "Boosting" })).toHaveCount(1);
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
       for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save", "Lower the target", "Raise the target"]) {
         await expect(page.getByRole("button", { name: label, exact: true }).filter({ visible: true })).toHaveCount(0);
