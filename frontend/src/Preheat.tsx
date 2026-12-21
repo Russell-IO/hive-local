@@ -81,7 +81,7 @@ function PreheatBody({
   else line = "Nothing to pre-heat for yet.";
 
   return (
-    <section className="card preheat">
+    <section className="card preheat write">
       <div className="target-row">
         <div className="device-row">
           <span className="device-icon"><Icon name="sun-clock" /></span>

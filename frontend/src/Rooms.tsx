@@ -121,11 +121,11 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
           <span className="muted small">{targetHint}</span>
         </div>
         <div className="target-control">
-          <button className="round target-btn" disabled={!canAdjust} onClick={() => change(shown - 0.5)} aria-label="Lower the target">
+          <button className="round target-btn write" disabled={!canAdjust} onClick={() => change(shown - 0.5)} aria-label="Lower the target">
             <Icon name="minus" />
           </button>
           <span className={`target-value ${pending != null ? "pending" : ""}`}>{canAdjust ? `${shown.toFixed(1)}°` : "–"}</span>
-          <button className="round target-btn" disabled={!canAdjust} onClick={() => change(shown + 0.5)} aria-label="Raise the target">
+          <button className="round target-btn write" disabled={!canAdjust} onClick={() => change(shown + 0.5)} aria-label="Raise the target">
             <Icon name="plus" />
           </button>
         </div>
@@ -138,7 +138,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
           onClick={() => setMode("back")}
         />
       )}
-      <div className="segmented full" role="radiogroup" aria-label="Mode">
+      <div className="segmented full write" role="radiogroup" aria-label="Mode">
         {ROOM_MODES.map((m) => (
           <button key={m.id} role="radio" aria-checked={mode === m.id} className={mode === m.id ? "on" : ""} disabled={busy} onClick={() => mode !== m.id && setMode(m.id)}>
             {m.label}
@@ -157,7 +157,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
           ))}
         </ul>
       </div>
-      <div className="room-sheet-actions">
+      <div className="room-sheet-actions write">
         <button className="ghost" onClick={() => setEditing(true)}><Icon name="pencil-outline" /> Edit room</button>
       </div>
       {editing && <RoomEditor getHass={getHass} room={room} onDone={() => setEditing(false)} dialog />}

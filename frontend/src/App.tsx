@@ -6,6 +6,7 @@ import { DevicePage, type DeviceTab } from "./DevicePage";
 import { Devices } from "./Devices";
 import { Onboarding } from "./Onboarding";
 import { RoomPage } from "./RoomPage";
+import { ReadOnly } from "./ReadOnly";
 import { Settings } from "./Settings";
 import { Stats } from "./Stats";
 import { errorText, type Channel, type Device, type Hass, type Limits, type StatusMap } from "./types";
@@ -38,13 +39,16 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
   const [error, setError] = useState("");
   // The first-run walkthrough: shown until it's finished or skipped (stored house-wide).
   const [onboarding, setOnboarding] = useState(false);
+  // The user may not change the heating (#130): state only, no Settings, no walkthrough.
+  const [readOnly, setReadOnly] = useState(false);
 
   useEffect(() => {
     getHass()
-      .callWS<{ devices: Device[]; limits: Limits }>({ type: "hive_local/devices" })
+      .callWS<{ devices: Device[]; limits: Limits; read_only?: boolean }>({ type: "hive_local/devices" })
       .then((r) => {
         setDevices(r.devices);
         setLimits(r.limits);
+        setReadOnly(!!r.read_only);
       })
       .catch((e) => setError(errorText(e)));
 
@@ -102,10 +106,11 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
     setOpenedRoom(null);
   };
   const openedDevice = opened && devices.find((d) => d.entry_id === opened.entry);
-  const tabs = TABS;
+  const tabs = readOnly ? TABS.filter((t) => t.id !== "settings") : TABS;
 
   return (
-    <div className="panel">
+    <ReadOnly.Provider value={readOnly}>
+    <div className={readOnly ? "panel read-only" : "panel"}>
       <header>
         <div className="toolbar-row">
           {narrow && (
@@ -129,6 +134,11 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
       </header>
 
       <main>
+        {readOnly && (
+          <div className="status read-only-note">
+            <Icon name="eye-outline" /> View only: your account can't change the heating.
+          </div>
+        )}
         {error && <div className="status error">{error}</div>}
         {!devices.length && !error && (
           <div className="empty-state">
@@ -175,7 +185,7 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
         )}
       </main>
 
-      {onboarding && devices.length > 0 && (
+      {onboarding && !readOnly && devices.length > 0 && (
         <Onboarding
           getHass={getHass}
           devices={devices}
@@ -188,5 +198,6 @@ export function App({ getHass, narrow, onToggleMenu }: Props) {
         />
       )}
     </div>
+    </ReadOnly.Provider>
   );
 }

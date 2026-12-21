@@ -55,3 +55,7 @@ A short menu; each row shows what's set now and opens its own page.
 - **Heating cost:** your boiler, gas meter and gas price, with the estimated cost of an hour's heating at the top.
 - **Entities:** tidy up the duplicate entities ZHA and Zigbee2MQTT make.
 - **Setup:** run the first-run walkthrough again.
+
+## View-only users
+
+A user in Home Assistant's built-in **read-only** group (`system-read-only`) sees the panel with everything on it, but can't change anything: there are no Boost buttons, quick actions, modes, targets or Settings tab, and the Schedule tabs say so instead of reading the devices. Hive Local's actions (`hive_local.boost_heating` and the others) and its voice commands refuse that user too, as Home Assistant does for its own controls. Handy for a wall tablet that should only show the heating. Admins and other users can do everything as before.

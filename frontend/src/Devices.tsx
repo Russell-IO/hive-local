@@ -50,7 +50,7 @@ export function Devices({
       )}
       {several && <p className="muted small">Each receiver is a heating zone.</p>}
 
-      <div className="fab-wrap">
+      <div className="fab-wrap write">
         <button className="fab" aria-label="Add a device" onClick={() => setAdding(true)}>
           <Icon name="plus" />
         </button>

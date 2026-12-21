@@ -80,5 +80,14 @@ for (const scene of scenes) {
     const text = await page.locator("hive-local-panel").evaluate((el) => el.shadowRoot?.textContent ?? "");
     expect(text.length, "the panel rendered almost nothing").toBeGreaterThan(100);
     await expect(page.getByRole("tab").first()).toBeVisible();
+
+    // A user who may not change the heating (#130): nothing that changes something is shown.
+    if (new URLSearchParams(scene.query).get("readonly") === "1") {
+      await expect(page.locator("hive-local-panel .write:visible")).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
+      for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save"]) {
+        await expect(page.getByRole("button", { name: label, exact: true }).filter({ visible: true })).toHaveCount(0);
+      }
+    }
   });
 }

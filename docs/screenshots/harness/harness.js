@@ -103,6 +103,8 @@ if (DEMAND === "1") STATUS.e1.heat.preheat = { ...STATUS.e1.heat.preheat, next: 
 // ?holiday=1: away until four days from now at 14:00 (heating on the holiday's 12° boost, hot water off).
 // ?holiday=open: away until you're back (the Away toggle), rooms included.
 const HOLIDAY = params.get("holiday");
+// ?readonly=1: a user who may not change the heating (#130), so the panel shows state only.
+const READONLY = params.get("readonly") === "1";
 if (HOLIDAY === "1" || HOLIDAY === "open") {
   const until = new Date(Date.now() + 4 * 86400000);
   until.setHours(14, 0, 0, 0);
@@ -354,6 +356,7 @@ const hass = {
                 { entry_id: "e2", name: "Upstairs", model: "SLR1c", channels: ["heat"], transport: "zha" },
               ]
             : [{ entry_id: "e1", name: "Hive Receiver", model: "SLR2b", channels: ["heat", "water"], transport: "z2m" }],
+          read_only: READONLY,
           limits: { max_transitions: 6, heat_min: 1, heat_max: 32, boost_min_temp: 5, boost_max_minutes: 360, water_on: 22, water_off: 1 },
         };
       case "hive_local/rooms/candidates":

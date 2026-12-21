@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { awayText, roomsLabel } from "./api";
 import { ChannelCard } from "./Overview";
 import { type DeviceTab, PageHeader } from "./PageHeader";
 import { PreheatCard } from "./Preheat";
+import { ReadOnly, SCHEDULE_VIEW_ONLY } from "./ReadOnly";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { Stats } from "./Stats";
 import { CHANNEL_LABEL, type Channel, type ChannelInfo, type Device, type Hass, type Limits } from "./types";
@@ -36,6 +37,7 @@ export function DevicePage({
 }) {
   // The schedule editor stays mounted (hidden) once opened, so moving between tabs keeps
   // unwritten changes and doesn't read the receiver again.
+  const readOnly = useContext(ReadOnly);
   const [scheduleOpened, setScheduleOpened] = useState(tab === "schedule");
   useEffect(() => {
     if (tab === "schedule") setScheduleOpened(true);
@@ -58,7 +60,7 @@ export function DevicePage({
       {tab === "control" && channel === "heat" && info?.preheat && <PreheatCard getHass={getHass} device={device} info={info.preheat} />}
       {scheduleOpened && (
         <div hidden={tab !== "schedule"}>
-          <ScheduleEditor getHass={getHass} device={device} channel={channel} limits={limits} mode={s?.mode === "boost" && info?.demand?.on_manual ? "manual" : s?.mode ?? null} preheatFor={s?.mode === "boost" ? info?.preheat?.active_for ?? null : null} demandFor={s?.mode === "boost" && info?.demand?.active && !info.demand.on_manual ? roomsLabel(info.demand.rooms) : null} />
+          {readOnly ? <p className="muted read-only-note">{SCHEDULE_VIEW_ONLY}</p> : <ScheduleEditor getHass={getHass} device={device} channel={channel} limits={limits} mode={s?.mode === "boost" && info?.demand?.on_manual ? "manual" : s?.mode ?? null} preheatFor={s?.mode === "boost" ? info?.preheat?.active_for ?? null : null} demandFor={s?.mode === "boost" && info?.demand?.active && !info.demand.on_manual ? roomsLabel(info.demand.rooms) : null} />}
         </div>
       )}
       {tab === "history" && <Stats getHass={getHass} devices={[device]} channel={channel} />}

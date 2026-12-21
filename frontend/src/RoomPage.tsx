@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { RoomCard } from "./Overview";
 import { type DeviceTab, PageHeader } from "./PageHeader";
 import { RoomPreheatCard } from "./Preheat";
+import { ReadOnly, SCHEDULE_VIEW_ONLY } from "./ReadOnly";
 import { RoomControl } from "./Rooms";
 import { roomModeText, windowText } from "./roomText";
 import { RoomScheduleDialog } from "./RoomSchedule";
@@ -53,6 +54,7 @@ export function RoomPage({
   }, [gone, onBack]);
   // The schedule stays mounted (hidden) once opened, so moving between tabs keeps unsaved
   // changes and doesn't wake the valves again.
+  const readOnly = useContext(ReadOnly);
   const [scheduleOpened, setScheduleOpened] = useState(tab === "schedule");
   useEffect(() => {
     if (tab === "schedule") setScheduleOpened(true);
@@ -95,7 +97,7 @@ export function RoomPage({
       )}
       {scheduleOpened && (
         <div hidden={tab !== "schedule"}>
-          <RoomScheduleDialog getHass={getHass} room={room} page />
+          {readOnly ? <p className="muted read-only-note">{SCHEDULE_VIEW_ONLY}</p> : <RoomScheduleDialog getHass={getHass} room={room} page />}
         </div>
       )}
       {tab === "history" && <Stats getHass={getHass} devices={devices} roomId={room.id} />}

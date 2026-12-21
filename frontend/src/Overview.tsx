@@ -61,7 +61,7 @@ export function Overview({
 
       {devices.length > 0 && (
         <>
-          <h3 className="home-section">Quick actions</h3>
+          <h3 className="home-section write">Quick actions</h3>
           <QuickActions getHass={getHass} devices={devices} status={status} rooms={rooms} />
 
           <h3 className="home-section">Your devices</h3>
@@ -183,7 +183,7 @@ function QuickActions({ getHass, devices, status, rooms }: { getHass: () => Hass
 
   return (
     <>
-      <div className="quick">
+      <div className="quick write">
         {actions.map((a) => (
           <button key={a.id} className={`quick-action ${a.kind}`} disabled={busy != null} onClick={() => (a.open ? a.open() : run(a.id, a.msgs, a.done))}>
             <span className="quick-icon"><Icon name={busy === a.id ? "timer-sand" : a.icon} /></span>
@@ -280,7 +280,7 @@ export function RoomCard({
             {room.current_temperature != null ? room.current_temperature.toFixed(1) : "–"}<span>°</span>
             <small>{room.temperature_source === "sensor" ? "Actual" : "Valves"}</small>
           </div>
-          <button className={`device-action ${boost ? "boosting" : ""}`} disabled={busy} onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
+          <button className={`device-action write ${boost ? "boosting" : ""}`} disabled={busy} onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
             <Icon name="rocket-launch" /> {boost ? "Boosting" : "Boost"}
           </button>
         </div>
@@ -441,7 +441,7 @@ export function ChannelCard({
             <small>{water ? "Now" : "Actual"}</small>
           </div>
           <button
-            className={`device-action ${boosting ? "boosting" : ""}`}
+            className={`device-action write ${boosting ? "boosting" : ""}`}
             disabled={busy || !s}
             onClick={(e) => { e.stopPropagation(); setSheet(true); }}
           >
@@ -462,13 +462,13 @@ export function ChannelCard({
             </span>
           </div>
           <div className="target-control">
-            <button className="round target-btn" disabled={!canAdjust} onClick={() => step(-0.5)} aria-label="Lower the target">
+            <button className="round target-btn write" disabled={!canAdjust} onClick={() => step(-0.5)} aria-label="Lower the target">
               <Icon name="minus" />
             </button>
             <span className={`target-value ${pending != null ? "pending" : ""}`}>
               {shownTarget != null && s?.mode !== "off" ? `${shownTarget.toFixed(1)}°` : "–"}
             </span>
-            <button className="round target-btn" disabled={!canAdjust} onClick={() => step(0.5)} aria-label="Raise the target">
+            <button className="round target-btn write" disabled={!canAdjust} onClick={() => step(0.5)} aria-label="Raise the target">
               <Icon name="plus" />
             </button>
           </div>
@@ -479,7 +479,7 @@ export function ChannelCard({
         <div className="holiday-row">
           <Icon name="bag-suitcase" />
           <span className="holiday-text">{holiday.until ? awayUntil : "Away until you're back"}, then back to {holiday.restore_mode === "schedule" ? "the schedule" : modes.find((m) => m.id === holiday.restore_mode)?.label.toLowerCase()}</span>
-          <button className="ghost" disabled={busy} onClick={() => send({ type: "hive_local/holiday/cancel" }, "Holiday ended")}>End</button>
+          <button className="ghost write" disabled={busy} onClick={() => send({ type: "hive_local/holiday/cancel" }, "Holiday ended")}>End</button>
         </div>
       )}
 
@@ -491,7 +491,7 @@ export function ChannelCard({
         />
       )}
 
-      <div className="segmented full">
+      <div className="segmented full write">
         {modes.map((m) => (
           <button
             key={m.id}

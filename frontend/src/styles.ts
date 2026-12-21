@@ -241,6 +241,9 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .sched-write:hover:not(:disabled) { background: var(--hl-brand); filter: brightness(1.06); }
 .sched-changed { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .fab-wrap { position: fixed; right: 24px; bottom: 24px; z-index: 4; }
+/* A user who may not change the heating (#130): controls that change something are hidden. */
+.read-only .write { display: none !important; }
+.read-only-note { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
 .fab { width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 0; background: var(--hl-brand); color: #fff; }
 .fab:hover:not(:disabled) { background: var(--hl-brand); filter: brightness(1.06); }
 .fab .icon-wrap { --mdc-icon-size: 26px; }
