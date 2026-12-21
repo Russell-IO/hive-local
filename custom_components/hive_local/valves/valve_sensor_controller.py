@@ -41,7 +41,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from ..const import DOMAIN, SIGNAL_ROOMS
 from ..helpers import room_sensor_temperature
 from ..rooms.room_manager import RoomManager
-from ..rooms.rooms import ROOM_SENSOR, SONOFF_TRVZB, room_sensors
+from ..rooms.rooms import HIVE, ROOM_SENSOR, room_sensors
 from . import valve_sensor as vs
 
 _LOGGER = logging.getLogger(__name__)
@@ -118,10 +118,14 @@ class ValveSensors:
         found: dict[str, str] = {}
         if entry and entry.device_id:
             for other in er.async_entries_for_device(registry, entry.device_id):
+                if other.disabled_by is not None:
+                    continue  # no state, can't be called: as good as missing
                 role = vs.entity_role(other.domain, other.unique_id, other.translation_key, other.entity_id)
                 if role is not None:
                     found.setdefault(role, other.entity_id)
-        if self.rooms.valve_kind(valve) != SONOFF_TRVZB:
+        kind = self.rooms.valve_kind(valve)
+        # A TRVZB, or a valve of no known kind (its device's model gone) with a TRVZB's select.
+        if kind == HIVE or (kind is None and vs.SELECT not in found):
             return found.get(vs.EXTERNAL), found.get(vs.COVERED), None
         # Without its sensor select (disabled in HA?) it can't be switched to the room sensor;
         # without its number it can't be given the reading (but can still be let go).

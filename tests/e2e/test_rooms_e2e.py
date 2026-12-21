@@ -672,7 +672,8 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     assert calls.index((office_number, 19.9)) < calls.index((office_select, "remote_temperature"))
     assert sorted(calls) == sorted([(office_number, 19.9), (office_select, "remote_temperature"),
                                     (study_number, 19.9), (study_select, "remote_temperature"), (hive_number, 19.9)])
-    assert status("office", office) == "using"
+    assert status("office", office) == "using" and status("office", hive) == "using"
+    assert next(r for r in rooms.status()["rooms"] if r["id"] == "office")["external_sensor"] == "using"
     # The TRVZB can use the room sensor now, so a room of them can too (#133).
     assert "room_sensor" in next(r for r in rooms.status()["rooms"] if r["id"] == "study")["capabilities"]
 
@@ -703,6 +704,13 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     assert next(r for r in rooms.status()["rooms"] if r["id"] == "office")["external_sensor"] == "offline"
     await _minutes(hass, freezer, 1)
     assert calls == [(office_number, 20.4), (office_select, "remote_temperature")] and status("office", office) == "using"
+    # Offline again straight after: given the reading again only once 5 min have passed.
+    calls.clear()
+    hass.states.async_set(office_select, "remote_source_offline", hass.states.get(office_select).attributes)
+    await _minutes(hass, freezer, 4)
+    assert (office_number, 20.4) not in calls
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_number, 20.4), (office_select, "remote_temperature")]
 
     # Zigbee2MQTT hasn't read the select yet (unknown): sent, but not "using" until it reads
     # remote, and switched to it.
@@ -721,6 +729,7 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     await hass.async_block_till_done(wait_background_tasks=True)
     assert sorted(calls) == sorted([(office_select, "local_temperature"), (study_select, "local_temperature"),
                                     (hive_number, -80.0)])
+    assert status("office", hive) == "waiting" and status("office", office) == "waiting"
     await _minutes(hass, freezer, 30)
     assert len(calls) == 3
     hass.states.async_set(study_number, "20.4", hass.states.get(study_number).attributes)
