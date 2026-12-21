@@ -95,7 +95,7 @@ for (const scene of scenes) {
       if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
       await expect(page.locator("hive-local-panel .write:visible")).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
-      for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save"]) {
+      for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save", "Lower the target", "Raise the target"]) {
         await expect(page.getByRole("button", { name: label, exact: true }).filter({ visible: true })).toHaveCount(0);
       }
     }

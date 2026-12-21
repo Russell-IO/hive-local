@@ -216,6 +216,7 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
     # The device schedule calls are stubbed (no MQTT): check directly that none is reached.
     device_calls = (*valves_answer, entry.runtime_data.transport.async_read)
     before = registries(hass)
+    assert all(before)  # the receiver's and the valve's devices, their entities, the entries
     for command, args in table.items():
         mqtt_mock.async_publish.reset_mock()
         services.clear()
@@ -275,12 +276,29 @@ async def test_actions_refuse_a_read_only_user(hass, mqtt_mock, hass_read_only_u
     assert mqtt_mock.async_publish.call_count == 0
 
 
-@pytest.mark.parametrize("action", [a for a in ACTIONS if "water" not in a])  # the OTR1 has no hot water
+# What each action does on the receiver, stubbed so the test sees it was done (and the hot water
+# actions run on the OTR1, which has none).
+DOES = {
+    "boost_heating": "async_boost", "boost_water": "async_boost",
+    "cancel_boost_heating": "async_cancel_boost", "cancel_boost_water": "async_cancel_boost",
+    "set_holiday": "async_set_holiday", "set_away": "async_set_holiday",
+    "cancel_holiday": "holiday.async_cancel", "cancel_away": "holiday.async_cancel",
+}
+
+
+@pytest.mark.parametrize("action", ACTIONS)
 @pytest.mark.parametrize("who", ["no user", "system-users", "system-admin"])
 async def test_actions_run_for_automations_and_users(hass, mqtt_mock, action, who):
-    await setup_house(hass)
+    entry, _, _ = await setup_house(hass)
+    owner, _, name = f"runtime_data.{DOES[action]}".rpartition(".")
+    target = entry
+    for part in owner.split("."):
+        target = getattr(target, part)
+    done = AsyncMock()
+    setattr(target, name, done)
     context = Context() if who == "no user" else Context(user_id=(await user_and_token(hass, who))[0].id)
     await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True, context=context)
+    done.assert_awaited_once()
 
 
 @pytest.mark.parametrize("intent_type", WRITE_INTENTS)
