@@ -6,10 +6,10 @@ import { Icon } from "./Icon";
  */
 export function BackToSchedule({ text, busy, onClick }: { text: string; busy: boolean; onClick: () => void }) {
   return (
-    <div className="holiday-row back-to-schedule write">
+    <div className="holiday-row back-to-schedule">
       <Icon name="calendar-clock" />
       <span className="holiday-text">{text}</span>
-      <button className="ghost" disabled={busy} onClick={onClick}>Back to schedule</button>
+      <button className="ghost write" disabled={busy} onClick={onClick}>Back to schedule</button>
     </div>
   );
 }

@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from homeassistant.auth.models import User
 from homeassistant.auth.permissions.const import POLICY_CONTROL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import Unauthorized, UnknownUser
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
@@ -24,3 +25,15 @@ def may_control(hass: HomeAssistant, user: User | None) -> bool:
         for entity in er.async_get(hass).entities.values()
         if entity.platform == DOMAIN
     )
+
+
+async def async_check(hass: HomeAssistant, context: Context) -> None:
+    """Raise `Unauthorized` for an action or intent from a user who may not change things.
+    Without a user (an automation, a script) it's allowed, as for core's own actions."""
+    if (user_id := context.user_id) is None:
+        return
+    user = await hass.auth.async_get_user(user_id)
+    if user is None:
+        raise UnknownUser(context=context, permission=POLICY_CONTROL, user_id=user_id)
+    if not may_control(hass, user):
+        raise Unauthorized(context=context, permission=POLICY_CONTROL, user_id=user_id)

@@ -14,10 +14,12 @@ from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.components import conversation
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
-from homeassistant.helpers import area_registry as ar, intent
+from homeassistant.helpers import area_registry as ar, intent, llm
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     CLIENT_ID,
@@ -27,6 +29,8 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 from test_rooms_e2e import add_valve
+
+from custom_components.hive_local import llm as hive_llm
 
 TOPIC = "zigbee2mqtt/Receiver"
 SCHEDULE = {"system_mode": "heat", "temperature_setpoint_hold": False, "temperature_setpoint_hold_duration": 0,
@@ -170,10 +174,16 @@ class Client:
         return msg
 
 
-async def token_for(hass: HomeAssistant, group: str) -> str:
+async def user_and_token(hass: HomeAssistant, group: str):
     user = await hass.auth.async_create_user(f"A {group} user", group_ids=[group])
     refresh = await hass.auth.async_create_refresh_token(user, CLIENT_ID)
-    return hass.auth.async_create_access_token(refresh)
+    return user, hass.auth.async_create_access_token(refresh)
+
+
+# The commands whose handler calls an HA service itself, and that service's domain: the call
+# must carry the user, so core checks it and the logbook says who.
+USER_SERVICE = {"hive_local/preheat": "switch", "hive_local/demand": "switch", "hive_local/defaults": "number",
+                "hive_local/rooms/identify": "button"}
 
 
 def registered(hass: HomeAssistant) -> set[str]:
@@ -211,33 +221,82 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
 @pytest.mark.parametrize("group", ["system-users", "system-admin"])
 async def test_normal_users_and_admins_keep_everything(hass, mqtt_mock, hass_ws_client, group):
     entry, room_id, valve = await setup_house(hass)
-    client = Client(await hass_ws_client(hass, await token_for(hass, group)))
+    user, token = await user_and_token(hass, group)
+    client = Client(await hass_ws_client(hass, token))
     services = async_capture_events(hass, EVENT_CALL_SERVICE)
 
     for command, args in messages(entry.entry_id, room_id, valve).items():
+        services.clear()
         msg = await client.call(command, args)
         await hass.async_block_till_done()
         assert msg["success"], (command, msg)
+        if domain := USER_SERVICE.get(command):
+            assert any(e.data["domain"] == domain and e.context.user_id == user.id for e in services), (command, services)
 
     devices = await client.call("hive_local/devices", {})
     assert devices["result"]["read_only"] is False
-    # The handlers' own service calls carry the user, so core checks them and the logbook says who.
-    user_calls = {(e.data["domain"], e.data["service"]) for e in services if e.context.user_id}
-    assert {("switch", "turn_on"), ("number", "set_value"), ("button", "press")} <= user_calls
 
 
-async def test_actions_and_voice_need_permission(hass, mqtt_mock, hass_read_only_user):
+ACTIONS = {
+    "boost_heating": {}, "cancel_boost_heating": {}, "boost_water": {}, "cancel_boost_water": {},
+    "set_holiday": {"until": "2027-01-04 14:00:00"}, "cancel_holiday": {}, "set_away": {}, "cancel_away": {},
+}
+WRITE_INTENTS = ["HiveLocalBoost", "HiveLocalCancelBoost", "HiveLocalSchedule"]
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+async def test_actions_refuse_a_read_only_user(hass, mqtt_mock, hass_read_only_user, action):
     await setup_house(hass)
     mqtt_mock.async_publish.reset_mock()  # the receiver refresh sent at start
-    read_only = Context(user_id=hass_read_only_user.id)
-
     with pytest.raises(Unauthorized):
-        await hass.services.async_call("hive_local", "boost_heating", {}, blocking=True, context=read_only)
-    with pytest.raises(intent.IntentHandleError):
-        await intent.async_handle(hass, "test", "HiveLocalBoost", {}, context=read_only)
+        await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True,
+                                       context=Context(user_id=hass_read_only_user.id))
+    await hass.async_block_till_done()
     assert mqtt_mock.async_publish.call_count == 0
 
-    # Automations and scripts (no user) run as before.
-    await hass.services.async_call("hive_local", "boost_heating", {}, blocking=True)
+
+@pytest.mark.parametrize("action", [a for a in ACTIONS if "water" not in a])  # the OTR1 has no hot water
+@pytest.mark.parametrize("who", ["no user", "system-users", "system-admin"])
+async def test_actions_run_for_automations_and_users(hass, mqtt_mock, action, who):
+    await setup_house(hass)
+    context = Context() if who == "no user" else Context(user_id=(await user_and_token(hass, who))[0].id)
+    await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True, context=context)
+
+
+@pytest.mark.parametrize("intent_type", WRITE_INTENTS)
+async def test_voice_refuses_a_read_only_user(hass, mqtt_mock, hass_read_only_user, intent_type):
+    await setup_house(hass)
+    mqtt_mock.async_publish.reset_mock()
+    with pytest.raises(intent.IntentHandleError, match="permission"):
+        await intent.async_handle(hass, "test", intent_type, {}, context=Context(user_id=hass_read_only_user.id))
     await hass.async_block_till_done()
-    assert mqtt_mock.async_publish.call_count == 1
+    assert mqtt_mock.async_publish.call_count == 0
+
+
+async def test_voice_still_answers_a_read_only_user(hass, mqtt_mock, hass_read_only_user):
+    await setup_house(hass)
+    response = await intent.async_handle(hass, "test", "HiveLocalBoostLeft", {},
+                                         context=Context(user_id=hass_read_only_user.id))
+    assert response.speech["plain"]["speech"]
+
+
+async def test_assist_and_llm_tools_refuse_a_read_only_user(hass, mqtt_mock, hass_read_only_user):
+    """Through what a person actually uses: HA's own agent, and the tools offered to an LLM."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    await setup_house(hass)
+    mqtt_mock.async_publish.reset_mock()
+    read_only = Context(user_id=hass_read_only_user.id)
+
+    result = await conversation.async_converse(hass, "Boost the heating", None, read_only, language="en")
+    await hass.async_block_till_done()
+    assert "permission" in result.response.speech["plain"]["speech"]
+
+    context = llm.LLMContext(platform="test", context=read_only, language="en",
+                             assistant=conversation.DOMAIN, device_id=None)
+    boost = next(t for t in hive_llm.async_get_tools(hass, context, llm.LLM_API_ASSIST).tools
+                 if t.name == "hive_local__HiveLocalBoost")
+    with pytest.raises(intent.IntentHandleError, match="permission"):
+        await boost.async_call(hass, llm.ToolInput(tool_name=boost.name, tool_args={}), context)
+    await hass.async_block_till_done()
+    assert mqtt_mock.async_publish.call_count == 0

@@ -20,6 +20,13 @@ const files: Record<string, [string, string]> = {
   "/hive-local-card.js": [path.join(repo, "custom_components/hive_local/frontend/hive-local-card.js"), "text/javascript"],
 };
 
+// The commands a view-only user may send (the backend's READS, #130).
+const READS = [
+  "hive_local/devices", "hive_local/subscribe", "hive_local/stats", "hive_local/settings", "hive_local/tidy",
+  "hive_local/schedules", "hive_local/rooms/subscribe", "hive_local/rooms/candidates", "hive_local/rooms/valves",
+  "hive_local/rooms/suggest", "hive_local/rooms/stats",
+];
+
 const contract: Contract = JSON.parse(readFileSync(path.join(harness, "contract.json"), "utf8"));
 
 // `shot <name> <width>,<height> "<query>"`
@@ -81,8 +88,12 @@ for (const scene of scenes) {
     expect(text.length, "the panel rendered almost nothing").toBeGreaterThan(100);
     await expect(page.getByRole("tab").first()).toBeVisible();
 
-    // A user who may not change the heating (#130): nothing that changes something is shown.
+    // A user who may not change the heating (#130): nothing that changes something is shown,
+    // and the panel only sent commands that read.
     if (new URLSearchParams(scene.query).get("readonly") === "1") {
+      // (hive_local/settings/base is the harness's own helper behind its settings reply.)
+      for (const { type } of replies.filter((r) => r.type !== "hive_local/settings/base"))
+        expect(READS, `a view-only panel sent ${type}`).toContain(type);
       await expect(page.locator("hive-local-panel .write:visible")).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
       for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save"]) {

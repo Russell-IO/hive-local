@@ -76,6 +76,8 @@ shot overview-dark 900,760 "tab=Overview&theme=dark"
 shot devices 900,700 "tab=Devices"
 # A user who may not change the heating (#130): state only, on the Overview, a heating page's schedule and a room.
 shot readonly 900,760 "tab=Overview&readonly=1&holiday=1"
+shot readonly-heating 900,760 "tab=Overview&readonly=1&holiday=1&open=1"
+shot readonly-heating-manual 900,760 "tab=Overview&readonly=1&mode=manual&open=1"
 shot readonly-schedule 900,560 "tab=Overview&readonly=1&open=1&click=Schedule"
 shot readonly-room 900,760 "tab=Overview&readonly=1&room=Lounge"
 shot readonly-devices 900,700 "tab=Devices&readonly=1"

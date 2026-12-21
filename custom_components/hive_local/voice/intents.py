@@ -18,11 +18,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import EVENT_COMPONENT_LOADED
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
 
 from ..const import BOOST_MIN_TEMP, CHANNEL_HEAT, CHANNEL_WATER, DOMAIN, HEAT_MAX
-from ..permissions import may_control
+from ..permissions import async_check
 from ..protocol.z2m import BOOST_MAX_MINUTES, MODE_BOOST, MODE_SCHEDULE
 from ..schedules.schedule import ScheduleError
 from . import voice as v
@@ -93,13 +94,12 @@ def _speak(intent_obj: intent.Intent, text: str) -> intent.IntentResponse:
 
 
 async def _ensure_allowed(intent_obj: intent.Intent) -> None:
-    """Refuse a user who may not change the heating (HA's read-only group, #130). Without a
-    user (an automation, a script) it's allowed, as for core's own intents."""
-    if (user_id := intent_obj.context.user_id) is None:
-        return
-    user = await intent_obj.hass.auth.async_get_user(user_id)
-    if user is None or not may_control(intent_obj.hass, user):
-        raise intent.IntentHandleError("You don't have permission to change the heating.")
+    """Refuse a user who may not change the heating (HA's read-only group, #130), in words
+    Assist can say. Without a user (an automation, a script) it's allowed."""
+    try:
+        await async_check(intent_obj.hass, intent_obj.context)
+    except Unauthorized as err:
+        raise intent.IntentHandleError("You don't have permission to change the heating.") from err
 
 
 class BoostHandler(intent.IntentHandler):

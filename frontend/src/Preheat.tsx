@@ -81,7 +81,7 @@ function PreheatBody({
   else line = "Nothing to pre-heat for yet.";
 
   return (
-    <section className="card preheat write">
+    <section className="card preheat">
       <div className="target-row">
         <div className="device-row">
           <span className="device-icon"><Icon name="sun-clock" /></span>
@@ -90,7 +90,7 @@ function PreheatBody({
             <span className="muted small">{line}</span>
           </div>
         </div>
-        <div className="segmented" role="radiogroup" aria-label="Pre-heat">
+        <div className="segmented write" role="radiogroup" aria-label="Pre-heat">
           {[true, false].map((on) => (
             <button
               key={String(on)}
@@ -113,7 +113,7 @@ function PreheatBody({
               {rateLine(info, room ? "This room" : "Your home")}
             </span>
           </div>
-          <div className="segmented" role="radiogroup" aria-label="Start at most">
+          <div className="segmented write" role="radiogroup" aria-label="Start at most">
             {leads.map((m) => (
               <button
                 key={m}
@@ -131,7 +131,7 @@ function PreheatBody({
       )}
       {!room && info.early_stop && <EarlyStop info={info.early_stop} busy={busy} send={send} />}
       {room && info.active_for && (
-        <div className="room-sheet-actions">
+        <div className="room-sheet-actions write">
           <button className="ghost" disabled={busy} onClick={() => send({ stop: true }, "Stopped")}>
             <span className="stop-square" /> Stop pre-heating
           </button>
@@ -178,7 +178,7 @@ function EarlyStop({
             <span className="muted small">{line}</span>
           </div>
         </div>
-        <div className="segmented" role="radiogroup" aria-label="Stop early">
+        <div className="segmented write" role="radiogroup" aria-label="Stop early">
           {[true, false].map((on) => (
             <button
               key={String(on)}
@@ -201,7 +201,7 @@ function EarlyStop({
               {info.cooling != null ? `Your home cools about ${info.cooling.toFixed(1)}° an hour with the boiler off` : "Before the scheduled drop"}
             </span>
           </div>
-          <div className="segmented" role="radiogroup" aria-label="Stop at most">
+          <div className="segmented write" role="radiogroup" aria-label="Stop at most">
             {leads.map((m) => (
               <button
                 key={m}
