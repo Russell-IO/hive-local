@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.0 (2026-12-21)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+## What's Changed
+* feat(rooms): average more than one temperature sensor per room (#23) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/124
+* feat(panel): add a hive local dashboard card (#14) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/123
+* feat: weather-aware pre-heat, early stop and room insights (#121, #122) by @elliotwestlake in https://github.com/elliotwestlake/hive-local/pull/126
+* chore(deps): bump astro from 7.5.1 to 7.5.2 in /site in the site group by @dependabot[bot] in https://github.com/elliotwestlake/hive-local/pull/128
+* deps: bump the frontend group in /frontend with 2 updates by @dependabot[bot] in https://github.com/elliotwestlake/hive-local/pull/129
+
+
+**Full Changelog**: https://github.com/elliotwestlake/hive-local/compare/v0.19.0...v0.20.0
+
 ## 0.19.0 (2026-12-20)
 
 <!-- Release notes generated using configuration in .github/release.yml at v0.19.0 -->
