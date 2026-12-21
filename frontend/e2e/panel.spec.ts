@@ -62,9 +62,9 @@ for (const scene of scenes) {
     // harness.js sets the title once every scripted step has run; an exception stops it short.
     await expect(page, problems.join("\n")).toHaveTitle("ready", { timeout: 30_000 });
 
-    const { misses, replies } = await page.evaluate(() => {
-      const w = window as unknown as { harnessMisses: string[]; harnessReplies: { type: string; reply: unknown }[] };
-      return { misses: w.harnessMisses, replies: w.harnessReplies };
+    const { misses, replies, sent } = await page.evaluate(() => {
+      const w = window as unknown as { harnessMisses: string[]; harnessReplies: { type: string; reply: unknown }[]; harnessSent: string[] };
+      return { misses: w.harnessMisses, replies: w.harnessReplies, sent: w.harnessSent };
     });
     for (const miss of misses) problems.push(`harness step found nothing to act on: ${miss}`);
     // The fake's replies have to look like the real backend's (contract.json).
@@ -91,9 +91,8 @@ for (const scene of scenes) {
     // A user who may not change the heating (#130): nothing that changes something is shown,
     // and the panel only sent commands that read.
     if (new URLSearchParams(scene.query).get("readonly") === "1") {
-      // (hive_local/settings/base is the harness's own helper behind its settings reply.)
-      for (const { type } of replies.filter((r) => r.type !== "hive_local/settings/base"))
-        expect(READS, `a view-only panel sent ${type}`).toContain(type);
+      for (const type of sent) expect(READS, `a view-only panel sent ${type}`).toContain(type);
+      if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
       await expect(page.locator("hive-local-panel .write:visible")).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
       for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save"]) {

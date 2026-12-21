@@ -20,7 +20,7 @@ from homeassistant.components import conversation
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
-from homeassistant.helpers import area_registry as ar, intent, llm
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, intent, llm
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
@@ -187,6 +187,15 @@ USER_SERVICE = {"hive_local/preheat": "switch", "hive_local/demand": "switch", "
                 "hive_local/rooms/identify": "button"}
 
 
+def registries(hass: HomeAssistant) -> tuple:
+    """What tidy, rooms and settings could change outside MQTT and services."""
+    return (
+        {e.entity_id: (e.name, e.disabled_by, e.hidden_by, e.area_id, dict(e.options)) for e in er.async_get(hass).entities.values()},
+        {d.id: (d.name_by_user, d.area_id, d.disabled_by) for d in dr.async_get(hass).devices},
+        {e.entry_id: (dict(e.data), dict(e.options)) for e in hass.config_entries.async_entries()},
+    )
+
+
 def registered(hass: HomeAssistant) -> set[str]:
     commands = {c for c in hass.data["websocket_api"] if c.startswith("hive_local/")}
     assert commands  # the registry's key is right, so the comparisons below mean something
@@ -206,6 +215,7 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
 
     # The device schedule calls are stubbed (no MQTT): check directly that none is reached.
     device_calls = (*valves_answer, entry.runtime_data.transport.async_read)
+    before = registries(hass)
     for command, args in table.items():
         mqtt_mock.async_publish.reset_mock()
         services.clear()
@@ -219,6 +229,7 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
         assert services == [], (command, services)
         assert not any(call.await_count for call in device_calls), command
 
+    assert registries(hass) == before  # nothing renamed, hidden, disabled or moved (e.g. by tidy)
     devices = await client.call("hive_local/devices", {})
     assert devices["result"]["read_only"] is True
 

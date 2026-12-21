@@ -341,6 +341,9 @@ function fakeStats(entry, channel, days, offset = 0) {
 }
 
 const REPLIES = (window.harnessReplies = []);
+// Every command the panel sends, recorded before it's answered (the smoke test checks a
+// view-only panel only sends reads, #130).
+const SENT = (window.harnessSent = []);
 
 // hive_local/settings/set changes, on top of the sample settings.
 const SETTINGS_CHANGES = {};
@@ -481,6 +484,7 @@ const hass = {
   },
   connection: {
     subscribeMessage(cb, msg) {
+      SENT.push(msg.type);
       const upstairs = { ...STATUS.e1.heat, status: { ...STATUS.e1.heat.status, current_temperature: 18.2, setpoint: 18, heating: false } };
       const status = TWO ? { ...STATUS, e2: { heat: upstairs } } : STATUS;
       const event = msg.type === "hive_local/rooms/subscribe" ? { rooms: ROOMS, receivers: RECEIVERS } : { status };
@@ -495,6 +499,7 @@ const hass = {
 // recorded from the real backend (tests/e2e/test_panel_contract_e2e.py).
 const answer = hass.callWS;
 hass.callWS = async (msg) => {
+  if (msg.type !== "hive_local/settings/base") SENT.push(msg.type); // that one is the harness's own helper
   const reply = await answer.call(hass, msg);
   REPLIES.push({ type: msg.type, reply });
   return reply;
