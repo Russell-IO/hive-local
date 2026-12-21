@@ -16,7 +16,7 @@ from typing import Any
 
 from homeassistant.components.climate import ATTR_CURRENT_TEMPERATURE, ATTR_HVAC_ACTION
 from homeassistant.const import ATTR_TEMPERATURE, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -224,7 +224,7 @@ class RoomManager:
                 return other.entity_id
         return None
 
-    async def async_identify(self, entity_id: str) -> None:
+    async def async_identify(self, entity_id: str, context: Context | None = None) -> None:
         """Make a valve flash its light, to tell which one it is."""
         if self.valve_kind(entity_id) is None:
             raise RoomError("Not a radiator valve Hive Local can use")
@@ -232,7 +232,7 @@ class RoomManager:
         if button is None:
             raise RoomError("This valve can't flash its light (no Identify button in Home Assistant)")
         try:
-            await self.hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+            await self.hass.services.async_call("button", "press", {"entity_id": button}, blocking=True, context=context)
         except HomeAssistantError as err:
             raise RoomError(f"The valve didn't respond: {err}") from err
 

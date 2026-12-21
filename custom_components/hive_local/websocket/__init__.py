@@ -45,9 +45,15 @@ hive_local/schedules/profile/delete {name}         -> the same
 
 from __future__ import annotations
 
+from functools import wraps
+from typing import Any
+
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 
+from ..permissions import may_control
 from .house import ws_holiday_cancel, ws_holiday_set, ws_settings, ws_settings_set, ws_tidy, ws_tidy_apply, ws_tidy_undo
 from .receiver import (
     ws_back_to_schedule,
@@ -82,6 +88,38 @@ from .rooms import (
 )
 from .schedules import ws_schedules, ws_schedules_profile_delete, ws_schedules_profile_save
 from .stats import ws_rooms_stats, ws_stats
+
+# The commands that only return state, open to every user. Every other command changes
+# something (a device, a schedule, a room, a setting) and needs permission to (#130), including
+# the schedule reads, which wake the devices, hold off others' saves and feed pre-heat.
+READS = {
+    "hive_local/devices",
+    "hive_local/subscribe",
+    "hive_local/stats",
+    "hive_local/settings",
+    "hive_local/tidy",
+    "hive_local/schedules",
+    "hive_local/rooms/subscribe",
+    "hive_local/rooms/candidates",
+    "hive_local/rooms/valves",
+    "hive_local/rooms/suggest",
+    "hive_local/rooms/stats",
+}
+
+
+def guard(handler: websocket_api.WebSocketCommandHandler) -> websocket_api.WebSocketCommandHandler:
+    """Refuse a command that changes something to a user who may not, before it runs: nothing
+    is sent to the devices (MQTT writes never pass HA's own permission checks)."""
+    if handler._ws_command in READS:  # noqa: SLF001 - set by websocket_command
+        return handler
+
+    @wraps(handler)
+    def guarded(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+        if not may_control(hass, connection.user):
+            raise Unauthorized(context=connection.context(msg), permission=POLICY_CONTROL)
+        handler(hass, connection, msg)
+
+    return guarded
 
 
 @callback
@@ -127,4 +165,4 @@ def async_register(hass: HomeAssistant) -> None:
         ws_schedules_profile_save,
         ws_schedules_profile_delete,
     ):
-        websocket_api.async_register_command(hass, command)
+        websocket_api.async_register_command(hass, guard(command))

@@ -31,6 +31,7 @@ from ..const import (
     WATER_ON,
 )
 from ..data import HiveConfigEntry
+from ..permissions import may_control
 from ..protocol.z2m import BOOST_MAX_MINUTES, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
 from ..schedules import schedule_library
 from ..schedules.schedule import ScheduleError, split_rewrite, validate
@@ -71,6 +72,8 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 }
                 for e in loaded_entries(hass)
             ],
+            # Not allowed to change anything (#130): the panel shows state only.
+            "read_only": not may_control(hass, connection.user),
             "limits": {
                 "max_transitions": MAX_TRANSITIONS,
                 "heat_min": HEAT_MIN,
@@ -220,28 +223,28 @@ async def ws_preheat(hass: HomeAssistant, connection, msg: dict[str, Any], entry
         if entity_id is None:
             raise ScheduleError("The pre-heat switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg["enabled"] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg["enabled"] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     if "max_lead" in msg:
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_preheat_max_lead")
         if entity_id is None:
             raise ScheduleError("The pre-heat limit is missing")
         await hass.services.async_call(
-            "number", "set_value", {"entity_id": entity_id, "value": msg["max_lead"]}, blocking=True
+            "number", "set_value", {"entity_id": entity_id, "value": msg["max_lead"]}, blocking=True, context=connection.context(msg)
         )
     if "early_stop" in msg:
         entity_id = registry.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop")
         if entity_id is None:
             raise ScheduleError("The early stop switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg["early_stop"] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg["early_stop"] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     if "early_stop_max_lead" in msg:
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop_max_lead")
         if entity_id is None:
             raise ScheduleError("The early stop limit is missing")
         await hass.services.async_call(
-            "number", "set_value", {"entity_id": entity_id, "value": msg["early_stop_max_lead"]}, blocking=True
+            "number", "set_value", {"entity_id": entity_id, "value": msg["early_stop_max_lead"]}, blocking=True, context=connection.context(msg)
         )
     connection.send_result(msg["id"], entry.runtime_data.preheat.as_dict())
 
@@ -277,7 +280,7 @@ async def ws_demand(hass: HomeAssistant, connection, msg: dict[str, Any], entry:
         if entity_id is None:
             raise ScheduleError("The rooms' switch is missing")
         await hass.services.async_call(
-            "switch", "turn_on" if msg[field] else "turn_off", {"entity_id": entity_id}, blocking=True
+            "switch", "turn_on" if msg[field] else "turn_off", {"entity_id": entity_id}, blocking=True, context=connection.context(msg)
         )
     connection.send_result(msg["id"], entry.runtime_data.demand.as_dict())
 
@@ -311,6 +314,6 @@ async def ws_defaults(hass: HomeAssistant, connection, msg: dict[str, Any], entr
         entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{msg['channel']}_{key}")
         if entity_id is None:
             raise ScheduleError("That setting isn't available on this channel")
-        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": msg[field]}, blocking=True)
+        await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": msg[field]}, blocking=True, context=connection.context(msg))
     d = entry.runtime_data.boost_defaults(msg["channel"])
     connection.send_result(msg["id"], {"boost_minutes": d.minutes, "boost_temperature": d.temperature, "frost_temperature": d.frost})

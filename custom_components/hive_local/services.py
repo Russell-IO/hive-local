@@ -6,6 +6,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.service import verify_domain_control
 from homeassistant.util import dt as dt_util
 
 from .const import BOOST_MIN_TEMP, CHANNEL_HEAT, CHANNEL_WATER, DOMAIN, HEAT_MAX
@@ -109,11 +110,14 @@ def async_register(hass: HomeAssistant) -> None:
         except ScheduleError as err:
             raise ServiceValidationError(str(err)) from err
 
-    hass.services.async_register(DOMAIN, "set_holiday", set_holiday, SET_HOLIDAY_SCHEMA)
-    hass.services.async_register(DOMAIN, "cancel_holiday", cancel_holiday, CANCEL_SCHEMA)
-    hass.services.async_register(DOMAIN, "set_away", set_away, SET_AWAY_SCHEMA)
-    hass.services.async_register(DOMAIN, "cancel_away", cancel_holiday, CANCEL_SCHEMA)
-    hass.services.async_register(DOMAIN, "boost_heating", boost(CHANNEL_HEAT), BOOST_HEATING_SCHEMA)
-    hass.services.async_register(DOMAIN, "boost_water", boost(CHANNEL_WATER), BOOST_WATER_SCHEMA)
-    hass.services.async_register(DOMAIN, "cancel_boost_heating", cancel(CHANNEL_HEAT), CANCEL_SCHEMA)
-    hass.services.async_register(DOMAIN, "cancel_boost_water", cancel(CHANNEL_WATER), CANCEL_SCHEMA)
+    # A user who may not control our entities (HA's read-only group) is refused, as by core's
+    # own actions (#130); automations and scripts, which carry no user, run as before.
+    checked = verify_domain_control(DOMAIN)
+    hass.services.async_register(DOMAIN, "set_holiday", checked(set_holiday), SET_HOLIDAY_SCHEMA)
+    hass.services.async_register(DOMAIN, "cancel_holiday", checked(cancel_holiday), CANCEL_SCHEMA)
+    hass.services.async_register(DOMAIN, "set_away", checked(set_away), SET_AWAY_SCHEMA)
+    hass.services.async_register(DOMAIN, "cancel_away", checked(cancel_holiday), CANCEL_SCHEMA)
+    hass.services.async_register(DOMAIN, "boost_heating", checked(boost(CHANNEL_HEAT)), BOOST_HEATING_SCHEMA)
+    hass.services.async_register(DOMAIN, "boost_water", checked(boost(CHANNEL_WATER)), BOOST_WATER_SCHEMA)
+    hass.services.async_register(DOMAIN, "cancel_boost_heating", checked(cancel(CHANNEL_HEAT)), CANCEL_SCHEMA)
+    hass.services.async_register(DOMAIN, "cancel_boost_water", checked(cancel(CHANNEL_WATER)), CANCEL_SCHEMA)

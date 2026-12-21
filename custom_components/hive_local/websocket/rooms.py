@@ -78,7 +78,7 @@ async def ws_rooms_suggest(hass, connection, msg: dict[str, Any], rooms: RoomMan
 @websocket_api.async_response
 @rooms_handler
 async def ws_rooms_identify(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
-    await rooms.async_identify(msg["entity_id"])
+    await rooms.async_identify(msg["entity_id"], context=connection.context(msg))
     connection.send_result(msg["id"], {"ok": True})
 
 

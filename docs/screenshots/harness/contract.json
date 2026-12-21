@@ -103,11 +103,17 @@
      "water_off",
      "water_on"
     ]
+   },
+   "read_only": {
+    "type": [
+     "boolean"
+    ]
    }
   },
   "required": [
    "devices",
-   "limits"
+   "limits",
+   "read_only"
   ]
  },
  "hive_local/get": {
