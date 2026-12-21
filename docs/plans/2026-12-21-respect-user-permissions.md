@@ -24,8 +24,8 @@ Per-entity checks (only the receiver or room a command names) were considered an
 
 ## 3. Actions and voice
 
-- `services.py`: every handler gets `@verify_domain_control(DOMAIN)` (no-op for calls without a user, so automations and scripts run as before).
-- `voice/intents.py`: each handler raises `Unauthorized` when `intent_obj.context.user_id` names a user who fails `may_control`. The LLM tools (`llm.py`) go through the same intents.
+- `services.py`: every handler is wrapped in `checked()`, which awaits `permissions.async_check` (`Unauthorized` for a user who fails `may_control`, `UnknownUser` for a missing one; nothing for calls without a user, so automations and scripts run as before). Core's `verify_domain_control` was used first and replaced in code review: it refuses even admins before any Hive Local entity exists.
+- `voice/intents.py`: the boost, cancel and schedule handlers call `_ensure_allowed`, which turns `async_check`'s refusal into `intent.IntentHandleError`, so Assist says it. The LLM tools (`llm.py`) go through the same intents.
 
 ## 4. The user's context on service calls
 
@@ -39,9 +39,9 @@ Not done (accepted): the valve writes deep inside `RoomManager` (targets, modes,
 - `App` keeps it in a `ReadOnly` React context and puts a `read-only` class on the panel root. A read-only panel:
   - shows "View only: your account can't change the heating" under the header;
   - hides the Settings tab and never starts onboarding;
-  - hides write controls (a `write` class, `.read-only .write { display: none }`): Overview quick actions and Boost buttons, the holiday line's End button, Schedule / Manual / Off, target − / +, Back to schedule, the boost and away sheets' actions, the pre-heat cards' controls, the room page's Control tab controls and Edit room, the `RoomSheet` target, and Devices' Add a device;
+  - hides write controls (a `write` class, `.read-only .write { display: none }`): Overview quick actions and Boost buttons, the holiday line's End button, Schedule / Manual / Off, target − / +, Back to schedule, the boost and away sheets' actions, the pre-heat cards' controls, the room page's Control tab controls and Edit room, and Devices' Add a device;
   - the heating, hot water and room Schedule tabs show a note ("Schedules are read from the devices, which needs permission to change the heating") instead of the editor, so they send nothing; Versions and Profiles go with them.
-- The dashboard card only reads; unchanged.
+- The dashboard card (#14) reads `read_only` from the same `hive_local/devices` reply and wraps its card in the `read-only` class, so its Boost is hidden too (found in the final review: the card does offer Boost).
 
 ## 6. Tests (red first)
 

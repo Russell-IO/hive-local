@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ChannelCard, RoomCard } from "./Overview";
 import { styles } from "./styles";
@@ -42,14 +42,17 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
   const [status, setStatus] = useState<StatusMap>({});
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [error, setError] = useState("");
+  // A user who may not change the heating (#130): the card shows state only.
+  const [canChange, setCanChange] = useState(false);
   const roomId = config.room_id;
 
   useEffect(() => {
     getHass()
-      .callWS<{ devices: Device[]; limits: Limits }>({ type: "hive_local/devices" })
+      .callWS<{ devices: Device[]; limits: Limits; read_only?: boolean }>({ type: "hive_local/devices" })
       .then((r) => {
         setDevices(r.devices);
         setLimits(r.limits);
+        setCanChange(!r.read_only);
       })
       .catch((e) => setError(errorText(e)));
     const subs = [
@@ -67,12 +70,18 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
   if (!devices || (roomId && !rooms)) return note("Loading…");
   if (!devices.length) return note("No Hive receivers yet. Add one under Settings → Devices & services.");
   const several = devices.length > 1;
+  // `.read-only .write` (styles.ts) hides Boost and the rest of a card's controls.
+  const view = (content: ReactNode) => (
+    <div className={canChange ? undefined : "read-only"} style={{ display: "contents" }}>
+      {content}
+    </div>
+  );
 
   if (roomId) {
     const room = rooms!.find((r) => r.id === roomId);
     if (!room) return note("This room isn't in Hive Local any more. Pick another in the card's settings.");
     const heat = status[room.receiver ?? devices[0].entry_id]?.heat;
-    return (
+    return view(
       <RoomCard
         getHass={getHass}
         room={room}
@@ -81,7 +90,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
         defaultMinutes={heat?.boost_minutes ?? 60}
         defaultTemp={heat?.boost_temperature ?? 21}
         onOpen={() => openInPanel({ room: room.id })}
-      />
+      />,
     );
   }
 
@@ -89,7 +98,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
   if (!device) return note("This receiver isn't in Hive Local any more. Pick another in the card's settings.");
   const channel = config.channel ?? device.channels[0];
   if (!device.channels.includes(channel)) return note(`${device.name} has no ${CHANNEL_LABEL[channel].toLowerCase()}.`);
-  return (
+  return view(
     <ChannelCard
       getHass={getHass}
       device={device}
@@ -98,7 +107,7 @@ function HiveCard({ getHass, config }: { getHass: () => Hass; config: CardConfig
       showDevice={several}
       limits={limits}
       onOpen={() => openInPanel({ device: device.entry_id, channel })}
-    />
+    />,
   );
 }
 

@@ -62,6 +62,8 @@ shot stats 900,780 "tab=Stats"
 shot card 1200,300 "card=1"
 shot card-boost 1200,700 "card=1&cardclick=Boost"
 shot card-dark 1200,300 "card=1&theme=dark"
+# A view-only user (#130): the cards show state, without Boost.
+shot card-readonly 1200,300 "card=1&readonly=1"
 shot stats-cost 900,780 "tab=Stats&click=Estimated%20cost"
 shot settings 900,640 "tab=Settings"
 shot settings-rooms 900,640 "tab=Settings&click=Rooms"

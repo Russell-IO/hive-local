@@ -13937,53 +13937,57 @@ function pn(e) {
 }
 var mn = "\n:host { background: none; height: 100%; }\nha-card { height: 100%; overflow: hidden; }\n.card.device { border: 0; border-radius: 0; background: none; }\n.card-note { padding: 16px; }\n";
 function hn({ getHass: e, config: t }) {
-	let [n, r] = (0, d.useState)(null), [i, a] = (0, d.useState)(null), [o, s] = (0, d.useState)({}), [c, l] = (0, d.useState)(null), [u, f] = (0, d.useState)(""), m = t.room_id;
+	let [n, r] = (0, d.useState)(null), [i, a] = (0, d.useState)(null), [o, s] = (0, d.useState)({}), [c, l] = (0, d.useState)(null), [u, f] = (0, d.useState)(""), [m, h] = (0, d.useState)(!1), g = t.room_id;
 	(0, d.useEffect)(() => {
 		e().callWS({ type: "hive_local/devices" }).then((e) => {
-			r(e.devices), a(e.limits);
+			r(e.devices), a(e.limits), h(!e.read_only);
 		}).catch((e) => f(S(e)));
 		let t = [e().connection.subscribeMessage((e) => s(e.status), { type: "hive_local/subscribe" })];
-		return m && t.push(e().connection.subscribeMessage((e) => l(e.rooms), { type: "hive_local/rooms/subscribe" })), () => {
+		return g && t.push(e().connection.subscribeMessage((e) => l(e.rooms), { type: "hive_local/rooms/subscribe" })), () => {
 			for (let e of t) e.then((e) => e()).catch(() => {});
 		};
-	}, [e, m]);
-	let h = (e) => /* @__PURE__ */ (0, p.jsx)("div", {
+	}, [e, g]);
+	let _ = (e) => /* @__PURE__ */ (0, p.jsx)("div", {
 		className: "card-note muted",
 		children: e
 	});
-	if (u) return h(u);
-	if (!n || m && !c) return h("Loading…");
-	if (!n.length) return h("No Hive receivers yet. Add one under Settings → Devices & services.");
-	let g = n.length > 1;
-	if (m) {
-		let t = c.find((e) => e.id === m);
-		if (!t) return h("This room isn't in Hive Local any more. Pick another in the card's settings.");
+	if (u) return _(u);
+	if (!n || g && !c) return _("Loading…");
+	if (!n.length) return _("No Hive receivers yet. Add one under Settings → Devices & services.");
+	let y = n.length > 1, b = (e) => /* @__PURE__ */ (0, p.jsx)("div", {
+		className: m ? void 0 : "read-only",
+		style: { display: "contents" },
+		children: e
+	});
+	if (g) {
+		let t = c.find((e) => e.id === g);
+		if (!t) return _("This room isn't in Hive Local any more. Pick another in the card's settings.");
 		let r = o[t.receiver ?? n[0].entry_id]?.heat;
-		return /* @__PURE__ */ (0, p.jsx)(ge, {
+		return b(/* @__PURE__ */ (0, p.jsx)(ge, {
 			getHass: e,
 			room: t,
-			showReceiver: g,
+			showReceiver: y,
 			limits: i,
 			defaultMinutes: r?.boost_minutes ?? 60,
 			defaultTemp: r?.boost_temperature ?? 21,
 			onOpen: () => pn({ room: t.id })
-		});
+		}));
 	}
-	let _ = t.entry_id ? n.find((e) => e.entry_id === t.entry_id) : n[0];
-	if (!_) return h("This receiver isn't in Hive Local any more. Pick another in the card's settings.");
-	let y = t.channel ?? _.channels[0];
-	return _.channels.includes(y) ? /* @__PURE__ */ (0, p.jsx)(_e, {
+	let x = t.entry_id ? n.find((e) => e.entry_id === t.entry_id) : n[0];
+	if (!x) return _("This receiver isn't in Hive Local any more. Pick another in the card's settings.");
+	let C = t.channel ?? x.channels[0];
+	return x.channels.includes(C) ? b(/* @__PURE__ */ (0, p.jsx)(_e, {
 		getHass: e,
-		device: _,
-		channel: y,
-		info: o[_.entry_id]?.[y],
-		showDevice: g,
+		device: x,
+		channel: C,
+		info: o[x.entry_id]?.[C],
+		showDevice: y,
 		limits: i,
 		onOpen: () => pn({
-			device: _.entry_id,
-			channel: y
+			device: x.entry_id,
+			channel: C
 		})
-	}) : h(`${_.name} has no ${v[y].toLowerCase()}.`);
+	})) : _(`${x.name} has no ${v[C].toLowerCase()}.`);
 }
 var gn = class extends HTMLElement {
 	_hass;

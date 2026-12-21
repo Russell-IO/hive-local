@@ -73,6 +73,15 @@ for (const scene of scenes) {
     }
     expect(problems, "problems while loading the scene").toEqual([]);
 
+    // A user who may not change the heating (#130), on the panel or a card: it only sent
+    // commands that read, and no control is shown (the `write` class, and the mode and quick
+    // action rows, which only write controls use where that user can go).
+    const readOnly = new URLSearchParams(scene.query).get("readonly") === "1";
+    if (readOnly) {
+      for (const type of sent) expect(READS, `a view-only panel sent ${type}`).toContain(type);
+      await expect(page.locator(".write:visible, .segmented:visible, .quick-action:visible")).toHaveCount(0);
+    }
+
     // The dashboard card's scenes (#14): every card loaded the bundle and rendered.
     if (new URLSearchParams(scene.query).has("card")) {
       const texts = await page.locator("hive-local-card").evaluateAll((cards) =>
@@ -80,6 +89,8 @@ for (const scene of scenes) {
       );
       expect(texts.length, "no cards").toBeGreaterThan(0);
       for (const t of texts) expect(t.length, `a card rendered almost nothing: ${t}`).toBeGreaterThan(30);
+      // Everyone else gets the card's Boost (so the view-only check can't pass by hiding it for all).
+      if (!readOnly) await expect(page.locator(".write:visible").first()).toBeVisible();
       return;
     }
 
@@ -91,12 +102,9 @@ for (const scene of scenes) {
     // Everyone else sees the controls (so the view-only checks below can't pass by hiding them for all).
     if (scene.name === "overview") await expect(page.getByRole("button", { name: "Boost", exact: true }).first()).toBeVisible();
 
-    // A user who may not change the heating (#130): nothing that changes something is shown,
-    // and the panel only sent commands that read.
-    if (new URLSearchParams(scene.query).get("readonly") === "1") {
-      for (const type of sent) expect(READS, `a view-only panel sent ${type}`).toContain(type);
+    // ...and on the panel, no Settings and no control by name.
+    if (readOnly) {
       if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
-      await expect(page.locator("hive-local-panel .write:visible")).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "Settings" })).toHaveCount(0);
       for (const label of ["Boost", "Back to schedule", "End", "Edit room", "Add a device", "Save", "Lower the target", "Raise the target"]) {
         await expect(page.getByRole("button", { name: label, exact: true }).filter({ visible: true })).toHaveCount(0);
