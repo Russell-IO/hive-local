@@ -108,8 +108,9 @@ for (const scene of scenes) {
     // Everyone else sees the controls (so the view-only checks below can't pass by hiding them for all).
     if (scene.name === "overview") await expect(page.getByRole("button", { name: "Boost", exact: true }).first()).toBeVisible();
 
-    // ...and on the panel, no Settings and no control by name.
+    // ...and on the panel, the view-only note, no Settings and no control by name.
     if (readOnly) {
+      await expect(page.getByText("View only: your account can't change the heating.")).toBeVisible();
       if (/click=Schedule/.test(scene.query)) await expect(page.getByText("Schedules are read from the devices")).toBeVisible();
       // A boosted room still says so (under its name), without its Boost button.
       if (/roomboost=1/.test(scene.query)) await expect(page.locator(".room-device", { hasText: "Lounge" }).getByText("Boost · 42 min left")).toBeVisible();

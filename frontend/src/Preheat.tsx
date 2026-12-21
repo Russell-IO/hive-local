@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useSender, type Result } from "./api";
 import { Icon } from "./Icon";
+import { ReadOnly } from "./ReadOnly";
 import { errorText, type Device, type EarlyStopInfo, type Hass, type PreheatInfo, type Room } from "./types";
 
 const LEADS = [60, 90, 120, 180];
@@ -57,6 +58,8 @@ function PreheatBody({
   room?: Room;
 }) {
   const what = room ? "this room" : "your home";
+  // A view-only user (#130): no instructions they can't follow.
+  const readOnly = useContext(ReadOnly);
   const leads = [...new Set([...LEADS, info.max_lead])].sort((a, b) => a - b);
 
   let line: string;
@@ -71,9 +74,9 @@ function PreheatBody({
   else if (info.rate == null)
     line = `Still learning how fast ${what} warms up (${info.warmups} of ${info.warmups_needed} warm-ups seen).`;
   else if (!info.schedule_known)
-    line = room ? "Reading the valves' schedule (open the Schedule tab, or press a valve's dial to wake it)…" : "Reading the heating schedule…";
+    line = room ? `Reading the valves' schedule${readOnly ? "" : " (open the Schedule tab, or press a valve's dial to wake it)"}…` : "Reading the heating schedule…";
   else if (info.next?.skipped)
-    line = `Not pre-heating for ${info.next.at}: it was stopped early. Turn pre-heat off and on to start it again.`;
+    line = `Not pre-heating for ${info.next.at}: it was stopped early.${readOnly ? "" : " Turn pre-heat off and on to start it again."}`;
   else if (info.next)
     line =
       `Next: starts ${info.next.start} to reach ${info.next.setpoint}° by ${info.next.at}` +
@@ -108,7 +111,7 @@ function PreheatBody({
       {info.enabled && (
         <div className="target-row">
           <div className="target-text">
-            <span>Start at most</span>
+            <span>Start at most<span className="view-only"> {leadText(info.max_lead)}</span></span>
             <span className="muted small">
               {rateLine(info, room ? "This room" : "Your home")}
             </span>
@@ -196,7 +199,7 @@ function EarlyStop({
       {info.enabled && (
         <div className="target-row">
           <div className="target-text">
-            <span>Stop at most</span>
+            <span>Stop at most<span className="view-only"> {leadText(info.max_lead)}</span></span>
             <span className="muted small">
               {info.cooling != null ? `Your home cools about ${info.cooling.toFixed(1)}° an hour with the boiler off` : "Before the scheduled drop"}
             </span>

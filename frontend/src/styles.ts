@@ -243,6 +243,9 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .fab-wrap { position: fixed; right: 24px; bottom: 24px; z-index: 4; }
 /* A user who may not change the heating (#130): controls that change something are hidden. */
 .read-only .write { display: none !important; }
+/* ...and what those controls showed, as text, only for that user. */
+.view-only { display: none; }
+.read-only .view-only { display: inline; }
 .read-only-note { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
 .fab { width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 0; background: var(--hl-brand); color: #fff; }
 .fab:hover:not(:disabled) { background: var(--hl-brand); filter: brightness(1.06); }
