@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -116,14 +118,13 @@ def valves_answer(monkeypatch):
     test_valve_schedule_e2e); here only whether they're allowed to run matters."""
     from custom_components.hive_local.valves import valve_schedule  # noqa: PLC0415
 
-    async def read(hass, rooms, room_id):
-        return {"schedule": {"monday": VALVE_DAY}, "complete": False, "differs": [], "valves": [], "limits": {}}
-
-    async def write(hass, rooms, room_id, schedule):
-        return {"schedule": schedule, "commands": [], "valves": [{}], "failed": []}
-
+    read = AsyncMock(return_value={"schedule": {"monday": VALVE_DAY}, "complete": False, "differs": [],
+                                   "valves": [], "limits": {}})
+    write = AsyncMock(side_effect=lambda hass, rooms, room_id, schedule: {
+        "schedule": schedule, "commands": [], "valves": [{}], "failed": []})
     monkeypatch.setattr(valve_schedule, "async_read_room", read)
     monkeypatch.setattr(valve_schedule, "async_write_room", write)
+    return read, write
 
 
 async def setup_house(hass: HomeAssistant):
@@ -192,7 +193,8 @@ def registered(hass: HomeAssistant) -> set[str]:
     return commands
 
 
-async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_client, hass_read_only_access_token):
+async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_client, hass_read_only_access_token,
+                                                     valves_answer):
     from custom_components.hive_local import websocket  # noqa: PLC0415 - loaded by the integration
 
     entry, room_id, valve = await setup_house(hass)
@@ -202,6 +204,8 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
     client = Client(await hass_ws_client(hass, hass_read_only_access_token))
     services = async_capture_events(hass, EVENT_CALL_SERVICE)
 
+    # The device schedule calls are stubbed (no MQTT): check directly that none is reached.
+    device_calls = (*valves_answer, entry.runtime_data.transport.async_read)
     for command, args in table.items():
         mqtt_mock.async_publish.reset_mock()
         services.clear()
@@ -213,13 +217,14 @@ async def test_read_only_user_sees_but_changes_nothing(hass, mqtt_mock, hass_ws_
             assert not msg["success"] and msg["error"]["code"] == "unauthorized", (command, msg)
         assert mqtt_mock.async_publish.call_count == 0, (command, mqtt_mock.async_publish.call_args_list)
         assert services == [], (command, services)
+        assert not any(call.await_count for call in device_calls), command
 
     devices = await client.call("hive_local/devices", {})
     assert devices["result"]["read_only"] is True
 
 
 @pytest.mark.parametrize("group", ["system-users", "system-admin"])
-async def test_normal_users_and_admins_keep_everything(hass, mqtt_mock, hass_ws_client, group):
+async def test_normal_users_and_admins_keep_everything(hass, mqtt_mock, hass_ws_client, group, valves_answer):
     entry, room_id, valve = await setup_house(hass)
     user, token = await user_and_token(hass, group)
     client = Client(await hass_ws_client(hass, token))
@@ -235,11 +240,15 @@ async def test_normal_users_and_admins_keep_everything(hass, mqtt_mock, hass_ws_
 
     devices = await client.call("hive_local/devices", {})
     assert devices["result"]["read_only"] is False
+    # The stubbed device schedule calls are the ones the commands reach (so the read-only test's
+    # "not reached" means something).
+    assert all(call.await_count for call in (*valves_answer, entry.runtime_data.transport.async_read))
 
 
 ACTIONS = {
     "boost_heating": {}, "cancel_boost_heating": {}, "boost_water": {}, "cancel_boost_water": {},
-    "set_holiday": {"until": "2027-01-04 14:00:00"}, "cancel_holiday": {}, "set_away": {}, "cancel_away": {},
+    "set_holiday": {"until": (dt_util.now() + timedelta(days=3)).strftime("%Y-%m-%d %H:%M:%S")},
+    "cancel_holiday": {}, "set_away": {}, "cancel_away": {},
 }
 WRITE_INTENTS = ["HiveLocalBoost", "HiveLocalCancelBoost", "HiveLocalSchedule"]
 
@@ -300,3 +309,10 @@ async def test_assist_and_llm_tools_refuse_a_read_only_user(hass, mqtt_mock, has
         await boost.async_call(hass, llm.ToolInput(tool_name=boost.name, tool_args={}), context)
     await hass.async_block_till_done()
     assert mqtt_mock.async_publish.call_count == 0
+
+
+def test_the_panel_tests_the_same_reads():
+    """The panel smoke test's list of what a view-only panel may send is the backend's."""
+    spec = (Path(__file__).resolve().parents[2] / "frontend/e2e/panel.spec.ts").read_text()
+    block = spec[spec.index("const READS = [") : spec.index("];", spec.index("const READS = ["))]
+    assert set(re.findall(r'"(hive_local/[a-z_/]+)"', block)) == READS
