@@ -32,7 +32,7 @@ def sent(value, ago):
     ("number", "0x01_external_measured_room_sensor_zigbee2mqtt", None, "number.my_box", vs.EXTERNAL),
     # Sonoff TRVZB on Zigbee2MQTT (#133): the remote temperature and the sensor it uses
     ("number", "0x0ceff6fffe123456_external_temperature_input_zigbee2mqtt", None,
-     "number.office_valve_external_temperature", vs.EXTERNAL),
+     "number.office_valve_external_temperature", vs.INPUT),
     ("select", "0x0ceff6fffe123456_temperature_sensor_select_zigbee2mqtt", None,
      "select.office_valve_temperature_sensor", vs.SELECT),
     # Not ours

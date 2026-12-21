@@ -124,12 +124,14 @@ class ValveSensors:
                 if role is not None:
                     found.setdefault(role, other.entity_id)
         kind = self.rooms.valve_kind(valve)
-        # A TRVZB, or a valve of no known kind (its device's model gone) with a TRVZB's select.
         if kind == HIVE or (kind is None and vs.SELECT not in found):
+            # A Hive valve (or one of no known kind without a TRVZB's select): its Danfoss number
+            # only, never a TRVZB's input (which would take a -80 clear as 0 °C).
             return found.get(vs.EXTERNAL), found.get(vs.COVERED), None
-        # Without its sensor select (disabled in HA?) it can't be switched to the room sensor;
-        # without its number it can't be given the reading (but can still be let go).
-        return (found.get(vs.EXTERNAL) if vs.SELECT in found else None), None, found.get(vs.SELECT)
+        # A TRVZB, or a valve of no known kind with a TRVZB's select. Without its sensor select
+        # it can't be switched to the room sensor; without its input it can't be given the
+        # reading (but can still be let go).
+        return (found.get(vs.INPUT) if vs.SELECT in found else None), None, found.get(vs.SELECT)
 
     def _room_of(self, valve: str) -> dict[str, Any] | None:
         return next((room for room in self.rooms.rooms if valve in room["valves"]), None)

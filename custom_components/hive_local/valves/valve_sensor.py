@@ -35,6 +35,7 @@ from .valve_entities import matches as entity_matches
 EXTERNAL = "external"
 COVERED = "covered"
 SELECT = "select"  # a TRVZB's temperature_sensor_select
+INPUT = "input"  # a TRVZB's external_temperature_input (°C 0-99.9: never given a Hive valve's -80)
 
 # A TRVZB's mode, passed where a Hive valve's radiator_covered goes.
 REMOTE = "remote"
@@ -56,7 +57,8 @@ INTERVALS = {
 # No radiator_covered switch: we can't tell the mode, so keep to the shorter limit.
 UNKNOWN_INTERVAL = timedelta(minutes=25)
 
-_EXTERNAL_KEYS = ("external_measured_room_sensor", "external_temperature_input")
+_EXTERNAL_KEYS = ("external_measured_room_sensor",)
+_INPUT_KEYS = ("external_temperature_input",)
 _EXTERNAL_TRANSLATIONS = ("external_temperature_sensor", "external_measured_room_sensor")
 _COVERED_KEYS = ("radiator_covered",)
 _COVERED_TRANSLATIONS = ("prioritize_external_temperature_sensor", "radiator_covered")
@@ -71,13 +73,15 @@ OFFLINE = "offline"  # a TRVZB says the remote sensor's offline: it's on its own
 
 
 def entity_role(domain: str, unique_id: str | None, translation_key: str | None, entity_id: str) -> str | None:
-    """Which part an entity on a valve's device plays: EXTERNAL (number), COVERED (switch),
-    SELECT (a TRVZB's select) or None."""
+    """Which part an entity on a valve's device plays: EXTERNAL (a Hive valve's number), COVERED
+    (its switch), INPUT and SELECT (a TRVZB's number and select) or None."""
     def matches(keys: tuple[str, ...], translations: tuple[str, ...]) -> bool:
         return entity_matches(unique_id, translation_key, entity_id, keys, translations)
 
     if domain == "number" and matches(_EXTERNAL_KEYS, _EXTERNAL_TRANSLATIONS):
         return EXTERNAL
+    if domain == "number" and matches(_INPUT_KEYS, ()):
+        return INPUT
     if domain == "switch" and matches(_COVERED_KEYS, _COVERED_TRANSLATIONS):
         return COVERED
     if domain == "select" and matches(_SELECT_KEYS, ()):
