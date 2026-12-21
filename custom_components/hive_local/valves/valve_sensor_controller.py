@@ -174,7 +174,9 @@ class ValveSensors:
         if select:
             return await self._async_trvzb(valve, number, select, now)
         if number is None:
-            self._sent.pop(valve, None)
+            # Nothing to write to (or no longer a TRVZB with its select): forget it.
+            for memory in (self._sent, self._releasing, self._switched):
+                memory.pop(valve, None)
             return False
         state = self.hass.states.get(number)
         if state is None or state.state == STATE_UNAVAILABLE:
@@ -235,8 +237,8 @@ class ValveSensors:
         """Back to its own sensor, a TRVZB we put on the room's (it has no "not used" value):
         asked again, not more often than its least interval, until its select reads local."""
         if option == vs.LOCAL_OPTION:
-            self._sent.pop(valve, None)
-            self._releasing.pop(valve, None)
+            for memory in (self._sent, self._releasing, self._switched):
+                memory.pop(valve, None)
             return False
         if valve not in self._sent and valve not in self._releasing:
             return False  # not ours to let go (memory only: after a restart it falls back by itself)
