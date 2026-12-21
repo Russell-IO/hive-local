@@ -265,17 +265,6 @@ ACTIONS = {
 WRITE_INTENTS = ["HiveLocalBoost", "HiveLocalCancelBoost", "HiveLocalSchedule"]
 
 
-@pytest.mark.parametrize("action", ACTIONS)
-async def test_actions_refuse_a_read_only_user(hass, mqtt_mock, hass_read_only_user, action):
-    await setup_house(hass)
-    mqtt_mock.async_publish.reset_mock()  # the receiver refresh sent at start
-    with pytest.raises(Unauthorized):
-        await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True,
-                                       context=Context(user_id=hass_read_only_user.id))
-    await hass.async_block_till_done()
-    assert mqtt_mock.async_publish.call_count == 0
-
-
 # What each action does on the receiver, stubbed so the test sees it was done (and the hot water
 # actions run on the OTR1, which has none).
 DOES = {
@@ -286,16 +275,35 @@ DOES = {
 }
 
 
-@pytest.mark.parametrize("action", ACTIONS)
-@pytest.mark.parametrize("who", ["no user", "system-users", "system-admin"])
-async def test_actions_run_for_automations_and_users(hass, mqtt_mock, action, who):
-    entry, _, _ = await setup_house(hass)
+def stub_action(entry, action: str) -> AsyncMock:
+    """Stub what `action` does on the receiver, and return the stub."""
     owner, _, name = f"runtime_data.{DOES[action]}".rpartition(".")
     target = entry
     for part in owner.split("."):
         target = getattr(target, part)
     done = AsyncMock()
     setattr(target, name, done)
+    return done
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+async def test_actions_refuse_a_read_only_user(hass, mqtt_mock, hass_read_only_user, action):
+    entry, _, _ = await setup_house(hass)
+    done = stub_action(entry, action)
+    mqtt_mock.async_publish.reset_mock()  # the receiver refresh sent at start
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True,
+                                       context=Context(user_id=hass_read_only_user.id))
+    await hass.async_block_till_done()
+    done.assert_not_awaited()  # refused before it got there, whatever the receiver's doing now
+    assert mqtt_mock.async_publish.call_count == 0
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+@pytest.mark.parametrize("who", ["no user", "system-users", "system-admin"])
+async def test_actions_run_for_automations_and_users(hass, mqtt_mock, action, who):
+    entry, _, _ = await setup_house(hass)
+    done = stub_action(entry, action)
     context = Context() if who == "no user" else Context(user_id=(await user_and_token(hass, who))[0].id)
     await hass.services.async_call("hive_local", action, ACTIONS[action], blocking=True, context=context)
     done.assert_awaited_once()

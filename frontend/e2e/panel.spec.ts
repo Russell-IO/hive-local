@@ -88,6 +88,9 @@ for (const scene of scenes) {
     expect(text.length, "the panel rendered almost nothing").toBeGreaterThan(100);
     await expect(page.getByRole("tab").first()).toBeVisible();
 
+    // Everyone else sees the controls (so the view-only checks below can't pass by hiding them for all).
+    if (scene.name === "overview") await expect(page.getByRole("button", { name: "Boost", exact: true }).first()).toBeVisible();
+
     // A user who may not change the heating (#130): nothing that changes something is shown,
     // and the panel only sent commands that read.
     if (new URLSearchParams(scene.query).get("readonly") === "1") {
