@@ -93,3 +93,7 @@ PREHEAT_MAX_LEAD_MIN = 15
 PREHEAT_MAX_LEAD_MAX = 240
 PREHEAT_LEARN_DAYS = 14
 PREHEAT_LEARN_INTERVAL = timedelta(hours=6)
+# Early stop (#121): turn the heating down this many minutes before a scheduled drop, at most.
+DEFAULT_EARLY_STOP_MAX_LEAD = 30
+EARLY_STOP_MAX_LEAD_MIN = 10
+EARLY_STOP_MAX_LEAD_MAX = 90

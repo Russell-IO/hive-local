@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CHANNEL_HEAT, DOMAIN
 from ..data import HiveConfigEntry
+from ..rooms.insights_controller import DATA_ROOM_INSIGHTS
 from ..settings import DATA_SETTINGS, HouseSettings
 from ..stats.history import async_outdoor, async_samples, channel_entity_id
 from ..stats.stats import summarise
@@ -61,7 +62,11 @@ async def ws_rooms_stats(hass: HomeAssistant, connection, msg: dict[str, Any]) -
     if entity_id is None:
         connection.send_error(msg["id"], "not_found", "This room has no climate entity yet")
         return
-    connection.send_result(msg["id"], await _async_stats(hass, entity_id, CHANNEL_HEAT, msg["days"], msg["offset"], cost=False))
+    result = await _async_stats(hass, entity_id, CHANNEL_HEAT, msg["days"], msg["offset"], cost=False)
+    # Room insights (#122): what's been learned about the room, shown under its history.
+    insights = hass.data.get(DATA_ROOM_INSIGHTS)
+    result["insights"] = insights.for_room(msg["room_id"]) if insights is not None else None
+    connection.send_result(msg["id"], result)
 
 
 async def _async_stats(

@@ -89,6 +89,9 @@
       "heat_preheat_max_lead": {
         "name": "Pre-heat starts at most"
       },
+      "heat_early_stop_max_lead": {
+        "name": "Early stop at most"
+      },
       "heat_room_demand_start": {
         "name": "Rooms call for heat below target by"
       },
@@ -135,6 +138,9 @@
     "switch": {
       "heat_preheat": {
         "name": "Pre-heat"
+      },
+      "heat_early_stop": {
+        "name": "Early stop"
       },
       "heat_room_demand": {
         "name": "Rooms call for heat"
@@ -275,6 +281,10 @@
     "valve_battery_low": {
       "title": "{name}'s battery is low",
       "description": "The Hive radiator valve **{name}** (`{entity_id}`) reports {battery}% battery. Replace its batteries soon: when they run out it stops responding and the radiator stays as it is.\n\nThis goes away by itself once the battery reads higher."
+    },
+    "room_short": {
+      "title": "{name} can't reach its target",
+      "description": "**{name}** has stayed about {shortfall}° below {target}° on {days} of the last {of} days, after two hours or more of its valves heating with the boiler firing.\n\nCheck that its radiator gets hot all over (bleed it if the top stays cold), that the valve's pin isn't stuck, and that nothing is blocking the radiator. If the room is simply too big for its radiator, a lower target or a longer pre-heat helps.\n\nThis goes away by itself once the room reaches its target again."
     },
     "valve_unavailable": {
       "title": "{name} isn't responding",

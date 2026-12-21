@@ -62,3 +62,33 @@ def room_sensor_temperature(hass: HomeAssistant, room: dict[str, Any]) -> float 
     """The room temperature from its sensors (#23): the average of those reporting, in HA's
     unit system; None when it has none or none is reporting (the valves' readings then)."""
     return average([v for s in room_sensors(room) if (v := sensor_reading(hass, s)) is not None])
+
+
+def outdoor_now(hass: HomeAssistant) -> float | None:
+    """The outside temperature now, from the house's outdoor entity (Settings → Outside
+    temperature), in HA's unit system, or None without one or a reading."""
+    from .stats.stats import outdoor_from_state  # noqa: PLC0415
+
+    entity_id = outdoor_entity(hass)
+    if not entity_id or (state := hass.states.get(entity_id)) is None:
+        return None
+    found = outdoor_from_state(entity_id.split(".", 1)[0], state.state, dict(state.attributes))
+    if found is None:
+        return None
+    value, unit = found
+    to_unit = hass.config.units.temperature_unit
+    if unit and unit != to_unit and unit in TemperatureConverter.VALID_UNITS:
+        value = TemperatureConverter.convert(value, unit, to_unit)
+    return round(value, 1)
+
+
+def outdoor_entity(hass: HomeAssistant) -> str | None:
+    """The house's outdoor temperature entity, if one is set."""
+    from .settings import DATA_SETTINGS  # noqa: PLC0415 - settings imports these helpers
+
+    return getattr(hass.data.get(DATA_SETTINGS), "outdoor_entity", None) or None
+
+
+def degrees(hass: HomeAssistant, celsius: float) -> float:
+    """A temperature difference given in °C, in HA's unit system."""
+    return celsius * 1.8 if hass.config.units.temperature_unit == UnitOfTemperature.FAHRENHEIT else celsius

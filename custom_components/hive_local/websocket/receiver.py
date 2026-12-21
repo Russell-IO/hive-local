@@ -16,6 +16,8 @@ from ..const import (
     CONF_TRANSPORT,
     CONF_Z2M_MODEL,
     DOMAIN,
+    EARLY_STOP_MAX_LEAD_MAX,
+    EARLY_STOP_MAX_LEAD_MIN,
     FROST_MAX,
     FROST_MIN,
     HEAT_MAX,
@@ -198,6 +200,10 @@ async def ws_back_to_schedule(hass: HomeAssistant, connection, msg: dict[str, An
         vol.Required("type"): "hive_local/preheat",
         vol.Optional("enabled"): bool,
         vol.Optional("max_lead"): vol.All(vol.Coerce(int), vol.Range(PREHEAT_MAX_LEAD_MIN, PREHEAT_MAX_LEAD_MAX)),
+        vol.Optional("early_stop"): bool,
+        vol.Optional("early_stop_max_lead"): vol.All(
+            vol.Coerce(int), vol.Range(EARLY_STOP_MAX_LEAD_MIN, EARLY_STOP_MAX_LEAD_MAX)
+        ),
     }
     | ENTRY
     | CHANNEL  # the panel sends a channel with every command; pre-heat is heating only
@@ -222,6 +228,20 @@ async def ws_preheat(hass: HomeAssistant, connection, msg: dict[str, Any], entry
             raise ScheduleError("The pre-heat limit is missing")
         await hass.services.async_call(
             "number", "set_value", {"entity_id": entity_id, "value": msg["max_lead"]}, blocking=True
+        )
+    if "early_stop" in msg:
+        entity_id = registry.async_get_entity_id("switch", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop")
+        if entity_id is None:
+            raise ScheduleError("The early stop switch is missing")
+        await hass.services.async_call(
+            "switch", "turn_on" if msg["early_stop"] else "turn_off", {"entity_id": entity_id}, blocking=True
+        )
+    if "early_stop_max_lead" in msg:
+        entity_id = registry.async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_{CHANNEL_HEAT}_early_stop_max_lead")
+        if entity_id is None:
+            raise ScheduleError("The early stop limit is missing")
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": entity_id, "value": msg["early_stop_max_lead"]}, blocking=True
         )
     connection.send_result(msg["id"], entry.runtime_data.preheat.as_dict())
 

@@ -27,6 +27,7 @@ from ..rooms.room_manager import RoomManager
 from ..rooms.rooms import LOW_BATTERY
 from .problems import (
     RECEIVER_SILENT,
+    ROOM_SHORT,
     THERMOSTAT_QUIET,
     VALVE_BATTERY_LOW,
     VALVE_UNAVAILABLE,
@@ -54,15 +55,16 @@ SEVERITY = {
     THERMOSTAT_QUIET: ir.IssueSeverity.WARNING,
     VALVE_BATTERY_LOW: ir.IssueSeverity.WARNING,
     VALVE_UNAVAILABLE: ir.IssueSeverity.WARNING,
+    ROOM_SHORT: ir.IssueSeverity.WARNING,
 }
 FIXABLE = {ZHA_DEVICE_LOST}
-LEARN_MORE = {RECEIVER_SILENT, Z2M_NO_STATE, ZHA_DEVICE_LOST, THERMOSTAT_QUIET}
+LEARN_MORE = {RECEIVER_SILENT, Z2M_NO_STATE, ZHA_DEVICE_LOST, THERMOSTAT_QUIET, ROOM_SHORT}
 
 # issue id → (translation key, placeholders, data for a fix flow)
 Wanted = dict[str, tuple[str, dict[str, str], dict[str, Any] | None]]
 
 
-class _Issues:
+class Issues:
     """The issues one checker has raised: raise what's wanted, clear the rest."""
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -107,7 +109,7 @@ class ReceiverHealth:
     def __init__(self, hass: HomeAssistant, entry: HiveConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        self._issues = _Issues(hass)
+        self._issues = Issues(hass)
         self._unsub: CALLBACK_TYPE | None = None
         self._last_ping: datetime | None = None
         self._lost_since: datetime | None = None
@@ -208,7 +210,7 @@ class ValveHealth:
     def __init__(self, hass: HomeAssistant, rooms: RoomManager) -> None:
         self.hass = hass
         self.rooms = rooms
-        self._issues = _Issues(hass)
+        self._issues = Issues(hass)
         self._down_since: dict[str, datetime] = {}
         self._unsub: CALLBACK_TYPE | None = None
 

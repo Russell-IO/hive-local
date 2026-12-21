@@ -11,6 +11,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
 from ..const import PREHEAT_MAX_LEAD_MAX, PREHEAT_MAX_LEAD_MIN, SIGNAL_ROOMS
+from ..rooms.insights_controller import DATA_ROOM_INSIGHTS
 from ..rooms.room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
 from ..rooms.room_manager import DATA_ROOMS, RoomManager
 from ..rooms.room_preheat_controller import DATA_ROOM_PREHEAT, RoomPreheat
@@ -118,6 +119,8 @@ async def ws_rooms_save(hass, connection, msg: dict[str, Any], rooms: RoomManage
 async def ws_rooms_delete(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
     await hass.data[DATA_ROOM_BOOSTS].async_cancel(msg["room_id"], "room deleted")
     hass.data[DATA_ROOM_PREHEAT].room_deleted(msg["room_id"])
+    if (insights := hass.data.get(DATA_ROOM_INSIGHTS)) is not None:
+        insights.room_deleted(msg["room_id"])
     await rooms.async_delete_room(msg["room_id"])
     get_library(hass).forget(schedule_library.room_key(msg["room_id"]))
     connection.send_result(msg["id"], {"ok": True})

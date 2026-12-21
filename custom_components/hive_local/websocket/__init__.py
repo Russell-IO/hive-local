@@ -9,7 +9,7 @@ hive_local/boost {entry_id, channel, minutes?, temperature?}
 hive_local/cancel_boost {entry_id, channel}
 hive_local/back_to_schedule {entry_id, channel}  a boost ends and Manual / Off go back to the schedule
 hive_local/target {entry_id, temperature}  like turning the thermostat dial (heating)
-hive_local/preheat {entry_id, channel?, enabled?, max_lead?}  pre-heat settings (heating only)
+hive_local/preheat {entry_id, channel?, enabled?, max_lead?, early_stop?, early_stop_max_lead?}  pre-heat settings (heating only)
 hive_local/demand {entry_id, channel?, enabled?, outside_schedule?, from_manual?}  rooms call for heat (heating only, through its switches)
 hive_local/defaults {entry_id, channel, boost_minutes?, boost_temperature?, frost_temperature?} (through the number entities)
 hive_local/settings                                -> {"outdoor_entity", "outdoor_candidates", "gas_meter", "gas_meter_candidates", "fit", "output_kw", "output_basis", "boiler_kw", "price_source", "fixed_price", "price_candidates", "energy_price", "price", "currency"} (house-wide)
@@ -32,6 +32,7 @@ hive_local/rooms/stats {room_id, days?, offset?}      -> like hive_local/stats, 
 hive_local/rooms/boost {room_id, minutes, temperature} -> {"failed": [...]} (the valves for a while, and the boiler)
 hive_local/rooms/cancel_boost {room_id}            -> {"ok": true} (the valves' own targets back)
 hive_local/rooms/back_to_schedule {room_id}        -> {"failed": [...]} (a boost ends, then the valves' own schedule)
+hive_local/rooms/stats also returns `insights` (#122): the room's learned cool-down / warm-up rates and whether it can't reach its target
 hive_local/rooms/preheat {room_id, enabled?, max_lead?, stop?} -> the room's pre-heat (warm it up early for its valves' schedule)
 Schedules on the room's valves (#5; valve_schedule.py):
 hive_local/rooms/schedule/get {room_id}            -> {"schedule", "complete", "differs": [days the valves disagree on], "valves": [per valve: days, error, clock, schedule_mode], "limits"}

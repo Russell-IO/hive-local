@@ -29,6 +29,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_mqtt_message,
     async_fire_time_changed,
 )
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 from test_rooms_e2e import add_valve
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs/screenshots/harness/contract.json"
@@ -249,10 +250,24 @@ async def test_panel_contract(recorder_mock, hass: HomeAssistant, mqtt_mock, has
     await call("hive_local/rooms/valves")
     await call("hive_local/rooms/suggest")
     await call("hive_local/tidy")
+    # Stats read the recorder: wait until it has written the states so far, or a run can find
+    # no data at all for the days (null minutes and outside temperatures, a flaky contract).
+    await async_wait_recording_done(hass)
     for channel in ("heat", "water"):
         for days in (1, 7):
             await call("hive_local/stats", entry_id=entry.entry_id, channel=channel, days=days)
     await call("hive_local/rooms/stats", room_id=lounge_room["id"], days=7)
+    # Room insights (#122), once learned (learning is tested in test_room_insights_e2e.py):
+    # short of its target or not, compared with another room.
+    from custom_components.hive_local.rooms.insights import Short
+    from custom_components.hive_local.rooms.insights_controller import DATA_ROOM_INSIGHTS
+
+    insights = hass.data[DATA_ROOM_INSIGHTS]
+    learned = {"cooling": 1.1, "cooling_k": None, "cooldowns": 5, "warming": 0.9, "warmups": 4}
+    insights.learned_at = dt_util.utcnow()
+    for short in (Short(19.0, 1.4, 3, 3), None):
+        insights.found = {lounge_room["id"]: {**learned, "short": short}, "other": {**learned, "short": None, "cooling": 0.5, "warming": 1.6}}
+        await call("hive_local/rooms/stats", room_id=lounge_room["id"], days=7)
     await read_room_schedule(lounge_room["id"])
 
     # Pre-heat and rooms calling for heat switched on.

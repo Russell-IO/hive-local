@@ -59,6 +59,10 @@ Zigbee2MQTT can lose a boost's duration, and the receiver then boosts until some
 
 Zigbee2MQTT and ZHA make their own climate entities for the receiver. Once Hive Local works, disable those on the receiver's device page.
 
+## A room can't reach its target
+
+Repairs says a room has stayed more than a degree below its target after two hours of heating, on two of the last three days. Check its radiator gets hot all over (bleed it if the top stays cold), that the valve's pin isn't stuck (take the valve off and press the pin: it should spring back), and that furniture or curtains aren't covering the radiator. If the room is simply too big for its radiator, a lower target or a longer [pre-heat](/docs/pre-heat/) helps. The issue clears itself once the room reaches its target. More on the room's History tab: see [Insights](/docs/rooms/#insights).
+
 ## Reporting a bug
 
 [Open an issue](https://github.com/elliotwestlake/hive-local/issues/new/choose) and attach diagnostics: **Settings → Devices & services → Hive Local → ⋮ → Download diagnostics**. They include the receiver's state, the last schedule read with the receiver's raw replies, and Hive Local's entities, with addresses removed. For a problem with one room, download them from that room's device instead: you get the same, plus that room.

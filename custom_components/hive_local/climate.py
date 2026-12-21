@@ -174,6 +174,7 @@ class HiveClimate(HiveStatusEntity, ClimateEntity):
         # Rooms calling for heat is a boost underneath too, but it's still the schedule.
         return {
             "preheat": self._data.preheat.is_active,
+            "early_stop": self._data.preheat.is_stopping,
             "holiday_until": until.isoformat() if until else None,
             "room_demand": self._data.demand.rooms_heating(),
         }

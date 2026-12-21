@@ -47,6 +47,16 @@ The card says **Window open** (a sensor) or **Window open?** (a guess) in amber.
 
 The **On / Off** switch beside **Open windows** (on by default) is per room, and the line under it says how the room will tell. Turning it off stops Hive Local turning the valves down. A valve's own detection still works, as that's the valve's doing.
 
+## Insights
+
+A few hours after Home Assistant starts, and every three hours after that, Hive Local looks back over each room's last two weeks. Under the room's **History** tab, an **Insights** box then shows:
+
+- **How fast it cools** with the boiler off, and how that compares with your other rooms. A room cooling half as fast again as your best-insulated one says so: worth checking for draughts or gaps.
+- **How fast it warms** with its valves open and the boiler firing, and whether it's your slowest or quickest room.
+- **Whether it reaches its target.** On two of the last three days (today included), the valves heated for two hours or more with the boiler firing and the room still ended more than a degree short. That usually means a radiator that isn't getting hot (bleed it if the top stays cold), a stuck valve pin, or a radiator too small for the room.
+
+That last one is the only insight that leaves the History tab: it also appears in Home Assistant's **Settings → Repairs** as "Bedroom can't reach its target", and goes away by itself once the room reaches its target again. The thresholds are loose on purpose, so a normal house doesn't see it.
+
 ## Calling for heat
 
 With **Rooms call for heat** on (Settings → Receiver, off by default), a room that's below its target, or whose valve is heating, boosts its receiver's heating for 30 minutes at a time, renewed while the room is cold. Once the rooms are warm the boost is cancelled, so it stops by itself if Home Assistant does. It never acts while the heating is Off, and being away or pre-heating comes first.

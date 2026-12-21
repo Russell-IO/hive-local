@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./Icon";
+import { InsightsCard } from "./Insights";
 import {
   connectionLost,
   errorText,
@@ -259,6 +260,7 @@ export function Stats({ getHass, devices, channel: fixedChannel, roomId }: { get
                 : `The kW is 40% of the boiler's ${cost.boiler_kw ?? "?"} kW rating, as a modulating boiler rarely runs flat out. Pick a gas meter in Settings for a closer figure.`}
             </p>
           )}
+          {roomId && <InsightsCard insights={shown.insights} />}
           {!water && shown.outdoor_entity == null && (
             <p className="history-hint muted small">
               To see the temperature outside here, pick a weather entity or outdoor sensor in the Settings tab.

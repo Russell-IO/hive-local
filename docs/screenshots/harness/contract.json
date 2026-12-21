@@ -926,6 +926,143 @@
      "number"
     ]
    },
+   "insights": {
+    "type": [
+     "null",
+     "object"
+    ],
+    "keys": {
+     "cooling": {
+      "type": [
+       "number"
+      ]
+     },
+     "cooling_compare": {
+      "type": [
+       "object"
+      ],
+      "keys": {
+       "rank": {
+        "type": [
+         "null"
+        ]
+       },
+       "rate": {
+        "type": [
+         "number"
+        ]
+       },
+       "ratio": {
+        "type": [
+         "number"
+        ]
+       },
+       "room": {
+        "type": [
+         "string"
+        ]
+       }
+      },
+      "required": [
+       "rank",
+       "rate",
+       "ratio",
+       "room"
+      ]
+     },
+     "cools_fast": {
+      "type": [
+       "boolean"
+      ]
+     },
+     "learned_at": {
+      "type": [
+       "string"
+      ]
+     },
+     "short": {
+      "type": [
+       "null",
+       "object"
+      ],
+      "keys": {
+       "days": {
+        "type": [
+         "number"
+        ]
+       },
+       "of": {
+        "type": [
+         "number"
+        ]
+       },
+       "shortfall": {
+        "type": [
+         "number"
+        ]
+       },
+       "target": {
+        "type": [
+         "number"
+        ]
+       }
+      },
+      "required": [
+       "days",
+       "of",
+       "shortfall",
+       "target"
+      ]
+     },
+     "warming": {
+      "type": [
+       "number"
+      ]
+     },
+     "warming_compare": {
+      "type": [
+       "object"
+      ],
+      "keys": {
+       "rank": {
+        "type": [
+         "null"
+        ]
+       },
+       "rate": {
+        "type": [
+         "number"
+        ]
+       },
+       "ratio": {
+        "type": [
+         "number"
+        ]
+       },
+       "room": {
+        "type": [
+         "string"
+        ]
+       }
+      },
+      "required": [
+       "rank",
+       "rate",
+       "ratio",
+       "room"
+      ]
+     }
+    },
+    "required": [
+     "cooling",
+     "cooling_compare",
+     "cools_fast",
+     "learned_at",
+     "short",
+     "warming",
+     "warming_compare"
+    ]
+   },
    "known_minutes": {
     "type": [
      "number"
@@ -1150,6 +1287,7 @@
    "entity_id",
    "has_data",
    "heating_minutes",
+   "insights",
    "known_minutes",
    "mode_minutes",
    "offset",
@@ -1361,6 +1499,16 @@
           "null"
          ]
         },
+        "outdoor": {
+         "type": [
+          "number"
+         ]
+        },
+        "outdoor_range": {
+         "type": [
+          "null"
+         ]
+        },
         "rate": {
          "type": [
           "null"
@@ -1371,6 +1519,11 @@
           "boolean"
          ]
         },
+        "rate_now": {
+         "type": [
+          "null"
+         ]
+        },
         "schedule_known": {
          "type": [
           "boolean"
@@ -1379,6 +1532,16 @@
         "setpoint": {
          "type": [
           "null"
+         ]
+        },
+        "slope": {
+         "type": [
+          "null"
+         ]
+        },
+        "slope_warmups_needed": {
+         "type": [
+          "number"
          ]
         },
         "warmups": {
@@ -1397,10 +1560,15 @@
         "enabled",
         "max_lead",
         "next",
+        "outdoor",
+        "outdoor_range",
         "rate",
         "rate_known",
+        "rate_now",
         "schedule_known",
         "setpoint",
+        "slope",
+        "slope_warmups_needed",
         "warmups",
         "warmups_needed"
        ]
@@ -3421,6 +3589,57 @@
              "null"
             ]
            },
+           "early_stop": {
+            "type": [
+             "object"
+            ],
+            "keys": {
+             "cooldowns": {
+              "type": [
+               "number"
+              ]
+             },
+             "cooldowns_needed": {
+              "type": [
+               "number"
+              ]
+             },
+             "cooling": {
+              "type": [
+               "null"
+              ]
+             },
+             "enabled": {
+              "type": [
+               "boolean"
+              ]
+             },
+             "max_lead": {
+              "type": [
+               "number"
+              ]
+             },
+             "next": {
+              "type": [
+               "null"
+              ]
+             },
+             "stopping_for": {
+              "type": [
+               "null"
+              ]
+             }
+            },
+            "required": [
+             "cooldowns",
+             "cooldowns_needed",
+             "cooling",
+             "enabled",
+             "max_lead",
+             "next",
+             "stopping_for"
+            ]
+           },
            "enabled": {
             "type": [
              "boolean"
@@ -3436,6 +3655,16 @@
              "null"
             ]
            },
+           "outdoor": {
+            "type": [
+             "number"
+            ]
+           },
+           "outdoor_range": {
+            "type": [
+             "null"
+            ]
+           },
            "rate": {
             "type": [
              "null"
@@ -3446,9 +3675,24 @@
              "boolean"
             ]
            },
+           "rate_now": {
+            "type": [
+             "null"
+            ]
+           },
            "schedule_known": {
             "type": [
              "boolean"
+            ]
+           },
+           "slope": {
+            "type": [
+             "null"
+            ]
+           },
+           "slope_warmups_needed": {
+            "type": [
+             "number"
             ]
            },
            "warmups": {
@@ -3464,12 +3708,18 @@
           },
           "required": [
            "active_for",
+           "early_stop",
            "enabled",
            "max_lead",
            "next",
+           "outdoor",
+           "outdoor_range",
            "rate",
            "rate_known",
+           "rate_now",
            "schedule_known",
+           "slope",
+           "slope_warmups_needed",
            "warmups",
            "warmups_needed"
           ]

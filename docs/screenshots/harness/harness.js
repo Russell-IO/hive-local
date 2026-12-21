@@ -74,8 +74,13 @@ const STATUS = {
       frost_temperature: 12,
       holiday: null,
       // Pre-heat on, with a learned warm-up rate and the next rise planned.
+      // Weather-aware (#121): 1.3° an hour at 2° outside; early stop off (?earlystop=1 on, =now stopped).
       preheat: { enabled: true, max_lead: 120, rate: 1.6, warmups: 9, warmups_needed: 3, rate_known: true, schedule_known: true, active_for: null,
-        next: { at: "16:30", setpoint: 20.5, start: "15:52", skipped: false } },
+        next: { at: "16:30", setpoint: 20.5, start: "15:52", skipped: false },
+        outdoor: 2, rate_now: 1.3, slope: 0.09, outdoor_range: [-2, 11], slope_warmups_needed: 6,
+        early_stop: { enabled: !!params.get("earlystop"), max_lead: 30, cooling: 0.7, cooldowns: 8, cooldowns_needed: 3,
+          stopping_for: params.get("earlystop") === "now" ? "22:30" : null,
+          next: params.get("earlystop") ? { at: "22:30", setpoint: 1, start: "22:02", skipped: false } : null } },
     },
     water: {
       status: { mode: "boost", boost_remaining: 42, current_temperature: null, setpoint: 22, heating: true },
@@ -116,9 +121,23 @@ const HIVE_CAN = ["clock", "room_sensor", "schedule"];
 const sampleRoom = (fields) => ({
   mode: "manual", boost: null, away: false, frost: 12, has_schedule: false, sensor_on_valves: true, external_sensor: "off", capabilities: HIVE_CAN,
   windows: [], window_detection: true, window: null, window_method: "drop", window_target: null,
-  preheat: { enabled: false, max_lead: 120, rate: null, warmups: 0, warmups_needed: 3, rate_known: false, schedule_known: false, active_for: null, setpoint: null, next: null },
+  preheat: { enabled: false, max_lead: 120, rate: null, warmups: 0, warmups_needed: 3, rate_known: false, schedule_known: false, active_for: null, setpoint: null, next: null,
+    outdoor: 2, rate_now: null, slope: null, outdoor_range: null, slope_warmups_needed: 6 },
   ...fields,
 });
+// Room insights (#122) on a room's History tab: the Bedroom can't reach its target and cools fast.
+const roomInsights = (roomId) => {
+  const bedroom = ROOMS.find((r) => r.name === "Bedroom")?.id === roomId;
+  return {
+    short: bedroom ? { target: 19, shortfall: 1.4, days: 3, of: 3 } : null,
+    cooling: bedroom ? 1.1 : 0.5,
+    warming: bedroom ? 0.9 : 1.6,
+    cools_fast: bedroom,
+    cooling_compare: { room: bedroom ? "Lounge" : "Bedroom", rate: bedroom ? 0.5 : 1.1, ratio: bedroom ? 2.2 : 0.45, rank: null },
+    warming_compare: { room: bedroom ? "Lounge" : "Bedroom", rate: bedroom ? 1.6 : 0.9, ratio: bedroom ? 0.56 : 1.78, rank: null },
+    learned_at: new Date().toISOString(),
+  };
+};
 // ?receivers=2 shows a house with two heating zones.
 const TWO = params.get("receivers") === "2";
 const RECEIVERS = TWO
@@ -152,6 +171,7 @@ const ROOMS = [
       enabled: ["1", "next"].includes(params.get("roompreheat")), max_lead: 120, rate: 1.4, warmups: 6, warmups_needed: 3, rate_known: true,
       schedule_known: true, active_for: params.get("roompreheat") === "1" ? "07:00" : null, setpoint: params.get("roompreheat") === "1" ? 21 : null,
       next: params.get("roompreheat") ? { at: "07:00", setpoint: 21, start: "05:50", skipped: false } : null,
+      outdoor: 2, rate_now: 1.4, slope: null, outdoor_range: null, slope_warmups_needed: 6,
     },
   }),
   sampleRoom({
@@ -349,6 +369,7 @@ const hass = {
           ].map((v) => ({ ...v, identify: true })),
         };
       case "hive_local/rooms/stats":
+        return { ...fakeStats(msg.entry_id, msg.channel, msg.days, msg.offset || 0), insights: roomInsights(msg.room_id) };
       case "hive_local/stats":
         return fakeStats(msg.entry_id, msg.channel, msg.days, msg.offset || 0);
       case "hive_local/rooms/suggest":

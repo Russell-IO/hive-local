@@ -15,6 +15,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import CONF_DEVICE_ID, DOMAIN
 from .data import HiveConfigEntry
+from .rooms.insights_controller import DATA_ROOM_INSIGHTS
 from .rooms.room_boost_controller import DATA_ROOM_BOOSTS
 from .rooms.room_manager import DATA_ROOMS
 from .rooms.room_preheat_controller import DATA_ROOM_PREHEAT
@@ -66,6 +67,7 @@ async def async_get_config_entry_diagnostics(
         "valve_clocks": vc.diagnostics() if (vc := hass.data.get(DATA_VALVE_CLOCKS)) else None,
         "room_boosts": rbs.diagnostics() if (rbs := hass.data.get(DATA_ROOM_BOOSTS)) else None,
         "room_preheat": rph.diagnostics() if (rph := hass.data.get(DATA_ROOM_PREHEAT)) else None,
+        "room_insights": ri.diagnostics() if (ri := hass.data.get(DATA_ROOM_INSIGHTS)) else None,
         "windows": win.diagnostics() if (win := hass.data.get(DATA_WINDOWS)) else None,
         "house_settings": _settings(hass),
         "tidy": dict(tidy.changed) if (tidy := hass.data.get(DATA_TIDY)) else None,

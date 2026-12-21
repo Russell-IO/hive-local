@@ -16,6 +16,8 @@ ZHA_DEVICE_LOST = "zha_device_lost"
 THERMOSTAT_QUIET = "thermostat_quiet"
 VALVE_BATTERY_LOW = "valve_battery_low"
 VALVE_UNAVAILABLE = "valve_unavailable"
+# A room that cannot reach its target (#122; decided in rooms/insights.py).
+ROOM_SHORT = "room_short"
 
 # Zigbee2MQTT doesn't retain state and a receiver can go a while without reporting, so
 # when it's been quiet this long we ask it for its state (ZHA re-reads every 5 min anyway).

@@ -50,10 +50,22 @@ from ..const import (
     PREHEAT_LEARN_INTERVAL,
     SIGNAL_ROOMS,
 )
-from ..heating.preheat import MIN_WARMUPS, Plan, Rate, Schedule, learn_rate as _learn_rate, plan, still_wanted
-from ..helpers import room_sensor_temperature, rooms_changed
+from ..heating.preheat import (
+    MIN_WARMUPS,
+    SLOPE_MIN_SPREAD,
+    Plan,
+    Rate,
+    Schedule,
+    learn_rate as _learn_rate,
+    plan,
+    rate_dict,
+    rate_from_store,
+    rate_to_store,
+    still_wanted,
+)
+from ..helpers import degrees, outdoor_entity, outdoor_now, room_sensor_temperature, rooms_changed
 from ..schedules.schedule import DAYS
-from ..stats.history import async_samples, channel_entity_id
+from ..stats.history import async_outdoor, async_samples, channel_entity_id
 from .room_preheat import judge, scheduled_now, with_boiler
 from .rooms import summarise
 
@@ -96,7 +108,7 @@ class _Room:
             "enabled": self.enabled,
             "max_lead": self.max_lead,
             "schedule": self.schedule,
-            "rate": {"per_hour": self.rate.per_hour, "warmups": self.rate.warmups} if self.rate_known else None,
+            "rate": rate_to_store(self.rate) if self.rate_known else None,
             "active_for": self.active_for.isoformat() if self.active_for else None,
             "setpoint": self.setpoint,
         }
@@ -115,8 +127,7 @@ class _Room:
             room.schedule = data["schedule"]
         if isinstance(saved := data.get("rate"), dict):
             try:
-                per_hour = saved.get("per_hour")
-                room.rate = Rate(None if per_hour is None else float(per_hour), int(saved.get("warmups") or 0))
+                room.rate = rate_from_store(saved)
                 room.rate_known = True
             except (TypeError, ValueError):
                 pass
@@ -321,6 +332,13 @@ class RoomPreheat:
         changed = False
         start = end - timedelta(days=PREHEAT_LEARN_DAYS)
         boilers: dict[str, list | None] = {}  # each receiver's heating history, read once
+        outdoor = None
+        if (outdoor_id := outdoor_entity(self.hass)) is not None:
+            try:
+                outdoor = await async_outdoor(self.hass, outdoor_id, start, end)
+            except Exception:  # noqa: BLE001 - learn without it
+                _LOGGER.warning("Room pre-heat couldn't read the outside temperature's history", exc_info=True)
+        min_spread = degrees(self.hass, SLOPE_MIN_SPREAD)
         for room in list(self.rooms.rooms):
             room_id = room["id"]
             st = self._room_state(room_id)
@@ -342,9 +360,9 @@ class RoomPreheat:
             if boiler:
                 # Only while the boiler was firing: a valve open with the boiler off barely warms the room.
                 samples = with_boiler(samples, boiler)
-            rate = _learn_rate(samples)
+            rate = _learn_rate(samples, outdoor, min_spread=min_spread)
             st.last_learn.update(
-                samples=len(samples), boiler=bool(boiler), rate=rate.per_hour, warmups=rate.warmups
+                samples=len(samples), boiler=bool(boiler), rate=rate.per_hour, warmups=rate.warmups, slope=rate.slope
             )
             if rate.per_hour is None and st.rate.per_hour is not None:
                 rate = st.rate  # too few warm-ups in the window now: keep the last rate
@@ -404,6 +422,7 @@ class RoomPreheat:
         return {
             "enabled": st.enabled,
             "max_lead": st.max_lead,
+            **rate_dict(st.rate, outdoor_now(self.hass)),
             "rate": st.rate.per_hour,
             "warmups": st.rate.warmups,
             "warmups_needed": MIN_WARMUPS,
@@ -476,7 +495,7 @@ class RoomPreheat:
                 weekday=now.weekday(),
                 minute=now.hour * 60 + now.minute,
                 current=current,
-                rate=st.rate.per_hour,
+                rate=st.rate.at(outdoor_now(self.hass)),
                 max_lead=st.max_lead,
             )
         new_at = None if new_plan is None else dt_util.as_utc(now.replace(second=0, microsecond=0) + timedelta(minutes=new_plan.minutes_until))

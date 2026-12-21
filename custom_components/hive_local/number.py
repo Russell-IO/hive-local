@@ -15,6 +15,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import (
     BOOST_MIN_TEMP,
     CHANNEL_HEAT,
+    EARLY_STOP_MAX_LEAD_MAX,
+    EARLY_STOP_MAX_LEAD_MIN,
     FROST_MAX,
     FROST_MIN,
     HEAT_MAX,
@@ -36,6 +38,7 @@ async def async_setup_entry(
         entities.append(BoostTemperature(entry, CHANNEL_HEAT))
         entities.append(FrostTemperature(entry, CHANNEL_HEAT))
         entities.append(PreheatMaxLead(entry, CHANNEL_HEAT))
+        entities.append(EarlyStopMaxLead(entry, CHANNEL_HEAT))
         entities += [
             DemandNumber(entry, "room_demand_start", "start_below", 0.2, 3.0, 0.1, UnitOfTemperature.CELSIUS),
             DemandNumber(entry, "room_demand_stop", "stop_within", 0.0, 1.0, 0.1, UnitOfTemperature.CELSIUS),
@@ -131,6 +134,33 @@ class PreheatMaxLead(HiveEntity, RestoreNumber):
         await super().async_added_to_hass()
         if (last := await self.async_get_last_number_data()) and last.native_value is not None:
             self._data.preheat.set_max_lead(int(last.native_value))
+
+
+class EarlyStopMaxLead(HiveEntity, RestoreNumber):
+    """How far ahead of a scheduled drop early stop may turn the heating down, at most."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_mode = NumberMode.BOX
+    _attr_native_min_value = EARLY_STOP_MAX_LEAD_MIN
+    _attr_native_max_value = EARLY_STOP_MAX_LEAD_MAX
+    _attr_native_step = 5
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, entry: HiveConfigEntry, channel: str) -> None:
+        super().__init__(entry, channel, "early_stop_max_lead")
+
+    @property
+    def native_value(self) -> float:
+        return self._data.preheat.early_max_lead
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._data.preheat.set_early_max_lead(int(value))
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_number_data()) and last.native_value is not None:
+            self._data.preheat.set_early_max_lead(int(last.native_value))
 
 
 class DemandNumber(HiveEntity, RestoreNumber):

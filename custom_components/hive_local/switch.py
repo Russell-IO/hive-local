@@ -22,7 +22,7 @@ async def async_setup_entry(
 ) -> None:
     entities: list[SwitchEntity] = []
     if entry.runtime_data.preheat.available:
-        entities.append(PreheatSwitch(entry, CHANNEL_HEAT))
+        entities += [PreheatSwitch(entry, CHANNEL_HEAT), EarlyStopSwitch(entry, CHANNEL_HEAT)]
     # Away: until you're back (the holiday with no end), heating, hot water and the rooms.
     entities.append(AwaySwitch(entry, CHANNEL_HEAT if entry.runtime_data.preheat.available else entry.runtime_data.transport.channels[0]))
     if entry.runtime_data.demand.available:
@@ -64,7 +64,11 @@ class PreheatSwitch(_RestoredSwitch):
         info = self._data.preheat.as_dict()
         return {
             "warm_up_rate": info["rate"],
+            "warm_up_rate_now": info["rate_now"],
             "warm_ups_seen": info["warmups"],
+            # Weather-aware (#121): °C an hour faster per degree warmer outside, once fitted.
+            "warm_up_rate_per_outdoor_degree": info["slope"],
+            "outdoor_temperature": info["outdoor"],
             "schedule_known": info["schedule_known"],
             "pre_heating_for": info["active_for"],
             "next_start": (info["next"] or {}).get("start"),
@@ -72,6 +76,30 @@ class PreheatSwitch(_RestoredSwitch):
 
     async def _async_set(self, on: bool) -> None:
         await self._data.preheat.async_set_enabled(on)
+
+
+class EarlyStopSwitch(_RestoredSwitch):
+    """Early stop: turn the heating down before a scheduled drop, if the house would coast. Off by default."""
+
+    def __init__(self, entry: HiveConfigEntry, channel: str) -> None:
+        super().__init__(entry, channel, "early_stop")
+
+    @property
+    def is_on(self) -> bool:
+        return self._data.preheat.early_stop
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = self._data.preheat.as_dict()["early_stop"]
+        return {
+            "cool_down_rate": info["cooling"],
+            "cool_downs_seen": info["cooldowns"],
+            "stopping_early_for": info["stopping_for"],
+            "next_stop": (info["next"] or {}).get("start"),
+        }
+
+    async def _async_set(self, on: bool) -> None:
+        await self._data.preheat.async_set_early_stop(on)
 
 
 class RoomDemandSwitch(_RestoredSwitch):

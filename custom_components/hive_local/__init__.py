@@ -34,6 +34,7 @@ from .health.health import DATA_VALVE_HEALTH, ReceiverHealth, ValveHealth
 from .heating.demand_controller import Demand
 from .heating.holiday_controller import Holiday
 from .heating.preheat_controller import Preheat
+from .rooms.insights_controller import DATA_ROOM_INSIGHTS, RoomInsights
 from .rooms.room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
 from .rooms.room_manager import DATA_ROOMS, RoomManager
 from .rooms.room_preheat_controller import DATA_ROOM_PREHEAT, RoomPreheat
@@ -87,6 +88,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await room_preheat.async_load()
     room_preheat.start()
     hass.data[DATA_ROOM_PREHEAT] = room_preheat
+    room_insights = RoomInsights(hass, rooms)
+    room_insights.start()
+    hass.data[DATA_ROOM_INSIGHTS] = room_insights
     tidy = Tidy(hass)
     await tidy.async_load()
     hass.data[DATA_TIDY] = tidy
@@ -128,6 +132,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HiveConfigEntry) -> bool
     await demand.async_start()
     # Pre-heat may start over the rooms' boost (it wins; the rooms step aside).
     preheat.overridable = demand.owns_boost
+    # No early stop while rooms call for heat (#121).
+    preheat.rooms_calling = lambda: demand.is_active
     entry.runtime_data = HiveData(transport, preheat, holiday, demand)
     entry.runtime_data.health = ReceiverHealth(hass, entry)
     entry.runtime_data.health.start()

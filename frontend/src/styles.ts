@@ -419,6 +419,11 @@ select, input[type=time], input[type=text] { font: inherit; font-size: 14px; pad
 .history-key span { display: inline-flex; align-items: center; gap: 4px; }
 .history-outdoor { min-width: 52px; text-align: right; font-size: 13px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .history-hint { text-align: center; margin: 0; }
+.insights { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; border-radius: 18px; border: 1px solid var(--divider-color); }
+.insights-head { display: flex; align-items: center; gap: 12px; }
+.insight { display: flex; flex-direction: column; gap: 2px; padding-left: 52px; }
+.insight b { font-weight: 500; }
+.insight b.warn { color: var(--warning-color, #ffa600); }
 
 /* Settings: a menu of sub-menus, grouped rows like a phone's settings */
 .settings { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 640px; margin: 0 auto; }
