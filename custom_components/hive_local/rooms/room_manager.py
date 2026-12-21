@@ -345,6 +345,8 @@ class RoomManager:
             entities.update(room["valves"])
             entities.update(room_sensors(room))
             entities.update(b for v in room["valves"] if (b := self._battery_entity(v)))
+            if self.valve_sensors:  # a TRVZB's sensor select says whether it uses the room sensor (#133)
+                entities.update(select for v in room["valves"] if (select := self.valve_sensors.entities(v)[2]))
         if self.windows:
             entities |= self.windows.tracked_entities()
         return entities

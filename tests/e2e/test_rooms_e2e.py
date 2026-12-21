@@ -626,6 +626,12 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     hive = add_valve(hass, zha, "office_hive_valve", model="TRV001", manufacturer="Danfoss", area_id=None,
                      current=21, target=20, battery=80)
     entities = er.async_get(hass)
+    # The Hive valve beside it still gets the reading its own way (ZHA's °C number, -80 to let go).
+    hive_number = entities.async_get_or_create(
+        "number", "zigbee_a", "00:15:bc:00:1a:01:02:09-1-external_measured_room_sensor",
+        device_id=entities.async_get(hive).device_id, translation_key="external_temperature_sensor",
+        suggested_object_id="office_hive_valve_external_temperature_sensor", config_entry=zha).entity_id
+    hass.states.async_set(hive_number, "-80.0", {"min": -80, "max": 35, "step": 0.01, "unit_of_measurement": "°C"})
     sensor = entities.async_get_or_create(
         "sensor", "zigbee_a", "office-temp", suggested_object_id="office_temperature", config_entry=zha).entity_id
     hass.states.async_set(sensor, "19.93", {"device_class": "temperature", "unit_of_measurement": "°C"})
@@ -640,11 +646,14 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
         hass.states.async_set(call.data["entity_id"], str(call.data["value"]), hass.states.get(call.data["entity_id"]).attributes)
 
     failing: list[bool] = []
+    ignored: set[str] = set()  # the call goes through, the valve doesn't take it
 
     async def select_option(call: ServiceCall) -> None:
         if failing and failing.pop():
             raise HomeAssistantError("no reply from the valve")
         calls.append((call.data["entity_id"], call.data["option"]))
+        if call.data["entity_id"] in ignored:
+            return
         hass.states.async_set(call.data["entity_id"], call.data["option"], hass.states.get(call.data["entity_id"]).attributes)
 
     hass.services.async_register("number", "set_value", set_value)
@@ -662,7 +671,7 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     # The reading first, rounded and in °C, then the valve is switched to it.
     assert calls.index((office_number, 19.9)) < calls.index((office_select, "remote_temperature"))
     assert sorted(calls) == sorted([(office_number, 19.9), (office_select, "remote_temperature"),
-                                    (study_number, 19.9), (study_select, "remote_temperature")])
+                                    (study_number, 19.9), (study_select, "remote_temperature"), (hive_number, 19.9)])
     assert status("office", office) == "using"
     # The TRVZB can use the room sensor now, so a room of them can too (#133).
     assert "room_sensor" in next(r for r in rooms.status()["rooms"] if r["id"] == "study")["capabilities"]
@@ -681,19 +690,19 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     calls.clear()
     hass.states.async_set(sensor, "20.4", {"device_class": "temperature", "unit_of_measurement": "°C"})
     await _minutes(hass, freezer, 4)
-    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4)])
+    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4)])  # the Hive valve: 25 min (unknown mode)
     calls.clear()
     await _minutes(hass, freezer, 25)
-    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4)])
+    assert sorted(calls) == sorted([(office_number, 20.4), (study_number, 20.4), (hive_number, 20.4)])
 
-    # It says the remote sensor's offline: a problem the room shows, and switched back at the
-    # next check (it has the last value).
+    # It says the remote sensor's offline: a problem the room shows; at the next check it's
+    # given the reading again at once (not at the next refresh) and switched back.
     calls.clear()
     hass.states.async_set(office_select, "remote_source_offline", hass.states.get(office_select).attributes)
     assert status("office", office) == "offline"
     assert next(r for r in rooms.status()["rooms"] if r["id"] == "office")["external_sensor"] == "offline"
     await _minutes(hass, freezer, 1)
-    assert calls == [(office_select, "remote_temperature")] and status("office", office) == "using"
+    assert calls == [(office_number, 20.4), (office_select, "remote_temperature")] and status("office", office) == "using"
 
     # Zigbee2MQTT hasn't read the select yet (unknown): sent, but not "using" until it reads
     # remote, and switched to it.
@@ -710,9 +719,10 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     # The sensor goes: back to its own sensor (no -80 written), once.
     hass.states.async_set(sensor, "unavailable")
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert sorted(calls) == sorted([(office_select, "local_temperature"), (study_select, "local_temperature")])
+    assert sorted(calls) == sorted([(office_select, "local_temperature"), (study_select, "local_temperature"),
+                                    (hive_number, -80.0)])
     await _minutes(hass, freezer, 30)
-    assert len(calls) == 2
+    assert len(calls) == 3
     hass.states.async_set(study_number, "20.4", hass.states.get(study_number).attributes)
 
     # Back, then the room's toggle off: its own sensor again.
@@ -720,14 +730,15 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     hass.states.async_set(sensor, "19.0", {"device_class": "temperature", "unit_of_measurement": "°C"})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (office_select, "remote_temperature") in calls and (office_number, 19.0) in calls
+    assert (hive_number, 19.0) in calls
     calls.clear()
     failing.append(True)  # the first try doesn't reach it: tried again at the next check
     await rooms.async_save_room({"name": "Office", "valves": [office, hive], "sensor": sensor,
                                  "sensor_on_valves": False}, "office")
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert calls == [] and hass.states.get(office_select).state == "remote_temperature"
+    assert calls == [(hive_number, -80.0)] and hass.states.get(office_select).state == "remote_temperature"
     await _minutes(hass, freezer, 1)
-    assert calls == [(office_select, "local_temperature")]
+    assert calls == [(hive_number, -80.0), (office_select, "local_temperature")]
     assert status("office", office) == "off"
 
     # On again, then the TRVZB taken out of the room: its own sensor again.
@@ -740,8 +751,26 @@ async def test_room_sensor_on_trvzb(hass: HomeAssistant, hass_storage, freezer) 
     await hass.async_block_till_done(wait_background_tasks=True)
     assert calls == [(office_select, "local_temperature")]
 
-    # The room deleted: its TRVZB back on its own sensor.
+    # The room deleted: its TRVZB back on its own sensor. The call goes through but the valve
+    # doesn't take it (its select still reads remote): asked again after 5 min, until it does.
     calls.clear()
+    ignored.add(study_select)
     await rooms.async_delete_room("study")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert calls == [(study_select, "local_temperature")]
+    await _minutes(hass, freezer, 4)
+    assert calls == [(study_select, "local_temperature")]
+    ignored.clear()
+    await _minutes(hass, freezer, 1)
+    assert calls == [(study_select, "local_temperature")] * 2 and hass.states.get(study_select).state == "local_temperature"
+    await _minutes(hass, freezer, 10)
+    assert len(calls) == 2  # it took it: done
+
+    # A TRVZB whose number is removed from HA while it uses the room sensor: still let go.
+    await rooms.async_save_room({"name": "Office", "valves": [office, hive], "sensor": sensor}, "office")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(office_select).state == "remote_temperature"
+    calls.clear()
+    er.async_get(hass).async_remove(office_number)
+    await _minutes(hass, freezer, 1)
+    assert calls == [(office_select, "local_temperature")]

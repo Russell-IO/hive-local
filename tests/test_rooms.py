@@ -126,7 +126,7 @@ def test_valve_kind(model, model_id, expected):
 
 def test_valve_capabilities():
     assert r.valve_capabilities("hive") == {"schedule", "room_sensor", "clock"}
-    assert r.valve_capabilities("sonoff_trvzb") == {"schedule", "room_sensor"}  # #133
+    assert r.valve_capabilities("sonoff_trvzb") == {"schedule"}  # the room sensor (#133) on Zigbee2MQTT only
     assert r.valve_capabilities("sonoff_trvzb", "z2m") == {"schedule", "room_sensor"}
     assert r.valve_capabilities("sonoff_trvzb", "zha") == {"schedule"}  # its ZHA entities aren't handled yet
     assert r.valve_capabilities(None) == set()

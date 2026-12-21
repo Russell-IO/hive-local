@@ -57,9 +57,9 @@ def valve_kind(model: str | None, model_id: str | None = None) -> str | None:
 
 def valve_capabilities(kind: str | None, transport: str | None = None) -> set[str]:
     """What a kind of valve can do. A Sonoff TRVZB takes the room sensor on Zigbee2MQTT only
-    (#133: its ZHA quirk's entities aren't handled yet)."""
+    (#133: its ZHA quirk's entities aren't handled yet), so not when the transport's unknown."""
     capabilities = set(_CAPABILITIES.get(kind, ()))
-    if kind == SONOFF_TRVZB and transport == "zha":
+    if kind == SONOFF_TRVZB and transport != "z2m":
         capabilities.discard(ROOM_SENSOR)
     return capabilities
 
