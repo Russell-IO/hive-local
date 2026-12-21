@@ -384,12 +384,18 @@
        "type": [
         "string"
        ]
+      },
+      "temperature": {
+       "type": [
+        "number"
+       ]
       }
      },
      "required": [
       "area",
       "entity_id",
-      "name"
+      "name",
+      "temperature"
      ]
     }
    },
@@ -1409,22 +1415,52 @@
         "string"
        ]
       },
-      "sensor": {
-       "type": [
-        "null",
-        "string"
-       ]
-      },
-      "sensor_name": {
-       "type": [
-        "null",
-        "string"
-       ]
-      },
       "sensor_on_valves": {
        "type": [
         "boolean"
        ]
+      },
+      "sensor_states": {
+       "type": [
+        "array"
+       ],
+       "items": {
+        "type": [
+         "object"
+        ],
+        "keys": {
+         "entity_id": {
+          "type": [
+           "string"
+          ]
+         },
+         "name": {
+          "type": [
+           "string"
+          ]
+         },
+         "temperature": {
+          "type": [
+           "number"
+          ]
+         }
+        },
+        "required": [
+         "entity_id",
+         "name",
+         "temperature"
+        ]
+       }
+      },
+      "sensors": {
+       "type": [
+        "array"
+       ],
+       "items": {
+        "type": [
+         "string"
+        ]
+       }
       },
       "target": {
        "type": [
@@ -1597,9 +1633,9 @@
       "preheat",
       "receiver",
       "receiver_name",
-      "sensor",
-      "sensor_name",
       "sensor_on_valves",
+      "sensor_states",
+      "sensors",
       "target",
       "target_range",
       "temperature_source",
@@ -1665,9 +1701,9 @@
         "string"
        ]
       },
-      "sensor": {
+      "sensors": {
        "type": [
-        "null"
+        "array"
        ]
       },
       "valves": {
@@ -1683,7 +1719,7 @@
      },
      "required": [
       "name",
-      "sensor",
+      "sensors",
       "valves"
      ]
     }

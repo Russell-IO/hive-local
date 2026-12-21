@@ -29,6 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import CHANNEL_HEAT, DOMAIN, SIGNAL_STATUS
+from ..helpers import room_sensor_temperature
 from ..protocol.z2m import MODE_BOOST, MODE_MANUAL, MODE_OFF, MODE_SCHEDULE
 from ..schedules.schedule import HEAT_MIN
 from ..transports import Transport
@@ -223,9 +224,8 @@ class Demand:
             # entity and the valves it's sent to: a battery sensor in a steady room can go well over
             # an hour without reporting, and falling back to the valves' own (lower) readings then
             # kept the boiler on in a room the panel showed as warm. A dead sensor goes unavailable.
-            sensor = None
-            if room.get("sensor") and (s := self.hass.states.get(room["sensor"])) is not None:
-                sensor = d._number(s.state)  # noqa: SLF001
+            # Several sensors are averaged (#23), leaving out any that aren't reporting.
+            sensor = room_sensor_temperature(self.hass, room)
             if need := d.room_need(room.get("name") or room.get("id", "?"), readings, sensor):
                 needs.append(need)
         return needs

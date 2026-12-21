@@ -102,6 +102,8 @@ shot room-sensor 900,760 "tab=Overview&room=Lounge"
 shot room-sensor-partly 900,760 "tab=Overview&room=Lounge&valvesensor=partly"
 shot room-sensor-lost 900,760 "tab=Overview&room=Lounge&valvesensor=lost"
 shot room-editor-sensor 900,900 "tab=Overview&room=Lounge&click=Edit%20room"
+# More than one room sensor (#23): first-time setup suggesting an area's sensors, averaged.
+shot room-setup-sensors 900,760 "tab=Settings&click=Rooms&click=Add%20rooms%20from%20your%20areas"
 # Schedule versions and profiles (#7): the icon buttons, Copy's menu, the two sheets, a restored version and on a phone.
 shot schedule-tools 900,760 "tab=Overview&open=1&click=Schedule"
 shot schedule-copy 900,760 "tab=Overview&open=1&click=Schedule&click=Copy%20Mon%20to%E2%80%A6"
@@ -148,7 +150,7 @@ for src, dst in (("hero", "hero"), ("frame-schedule", "schedule"), ("frame-contr
     dithered(src, f"{docs}/screenshots/{dst}.png")
 # Only for a PR, unquantized: 256 colours lose the light grey boxes.
 for pr in ("settings-rooms", "settings-fixed-price", "holiday", "holiday-sheet", "holiday-page",
-           "room-sensor", "room-sensor-partly", "room-sensor-lost", "room-editor-sensor",
+           "room-sensor", "room-sensor-partly", "room-sensor-lost", "room-editor-sensor", "room-setup-sensors",
            "demand", "demand-sheet", "demand-page", "demand-settings",
            "room-boost", "room-boost-sheet", "phone-room-boost", "tidy", "tidy-done", "room-page", "room-page-schedule", "room-page-schedule-old-off", "room-page-history", "phone-room-page", "away-open",
            "onboarding-rooms", "onboarding-demand", "onboarding-tidy", "onboarding-outside", "onboarding-done", "phone-onboarding",

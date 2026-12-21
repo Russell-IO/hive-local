@@ -24,7 +24,7 @@ hive_local/rooms/candidates                        -> {"valves", "sensors", "win
 hive_local/rooms/valves                            -> {"valves": every Hive valve with state, battery, area, room and identify} for the Devices tab
 hive_local/rooms/suggest                           -> {"rooms": a room per area with free Hive valves, "receivers"} for first-time setup
 hive_local/rooms/identify {entity_id}              -> presses the valve's Identify button (it flashes its light)
-hive_local/rooms/save {room_id?, name, valves, sensor?, receiver?, sensor_on_valves?, windows?, window_detection?}
+hive_local/rooms/save {room_id?, name, valves, sensors?, receiver?, sensor_on_valves?, windows?, window_detection?}
 hive_local/rooms/delete {room_id}
 hive_local/rooms/set_target {room_id, temperature} -> {"failed": [valves that refused]} (while boosting: the boost's temperature)
 hive_local/rooms/mode {room_id, mode: schedule|manual|off} -> {"failed": [...]} (as the room's climate entity)

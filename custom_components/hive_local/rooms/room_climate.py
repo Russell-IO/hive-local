@@ -35,6 +35,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from ..const import CHANNEL_HEAT, DOMAIN
 from ..data import HiveConfigEntry
+from ..helpers import room_sensor_temperature
 from .room_boost import VALVE_MAX, VALVE_MIN, RoomBoostError
 from .room_boost_controller import DATA_ROOM_BOOSTS, RoomBoosts
 from .room_manager import (
@@ -46,7 +47,7 @@ from .room_manager import (
     RoomManager,
 )
 from .room_preheat_controller import DATA_ROOM_PREHEAT
-from .rooms import RoomError, summarise
+from .rooms import RoomError, room_sensors, summarise
 
 TO_HVAC = {ROOM_SCHEDULE: HVACMode.AUTO, ROOM_MANUAL: HVACMode.HEAT, ROOM_OFF: HVACMode.OFF}
 FROM_HVAC = {v: k for k, v in TO_HVAC.items()}
@@ -125,8 +126,7 @@ class RoomClimate(ClimateEntity):
         if room is None:
             return {}
         valves = [self._rooms._valve(v) for v in room["valves"]]  # noqa: SLF001
-        sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
-        return summarise(valves, sensor.state if sensor else None)
+        return summarise(valves, room_sensor_temperature(self.hass, room))
 
     @property
     def available(self) -> bool:
@@ -253,12 +253,12 @@ class RoomClimate(ClimateEntity):
 
     @callback
     def _track(self) -> None:
-        """Follow the room's valves and sensor."""
+        """Follow the room's valves and sensors."""
         self._stop_tracking()
         room = self._room
         if room is None:
             return
-        entities = list(room["valves"]) + ([room["sensor"]] if room.get("sensor") else [])
+        entities = list(room["valves"]) + room_sensors(room)
 
         @callback
         def _changed(_event: Event[EventStateChangedData]) -> None:

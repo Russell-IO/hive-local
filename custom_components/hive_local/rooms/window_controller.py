@@ -31,7 +31,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN, SIGNAL_ROOMS
-from ..helpers import rooms_changed
+from ..helpers import room_sensor_temperature, rooms_changed
 from . import window as w
 from .rooms import summarise
 
@@ -282,8 +282,7 @@ class Windows:
         else:
             self._open_since.pop(room_id, None)
         valves = [self.rooms._valve(v) for v in room["valves"]]  # noqa: SLF001
-        sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
-        summary = summarise(valves, sensor.state if sensor else None)
+        summary = summarise(valves, room_sensor_temperature(self.hass, room))
         current = summary.get("current_temperature")
         readings = w.remember(self._readings.get(room_id, []), now, current)
         self._readings[room_id] = readings

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BackToSchedule } from "./BackToSchedule";
 import { Icon } from "./Icon";
 import { RoomEditor } from "./RoomEditor";
-import { fmt, LOW_BATTERY, sensorNote, windowNote } from "./roomText";
+import { fmt, LOW_BATTERY, sensorNote, sensorsLine, windowNote } from "./roomText";
 import { errorText, type Hass, type Room, type RoomMode, type ValveState } from "./types";
 
 function ValveRow({ valve, heating }: { valve: ValveState; heating: boolean }) {
@@ -84,6 +84,7 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
     }
   };
   const note = sensorNote(room);
+  const sensors = sensorsLine(room);
   const windowMsg = windowNote(room);
   const targetHint = room.boost
     ? "Keeps the boost's time left"
@@ -102,6 +103,11 @@ export function RoomControl({ getHass, room }: { getHass: () => Hass; room: Room
       {windowMsg && (
         <div className="room-sensor-note small warn">
           <Icon name="window-open-variant" /> {windowMsg}.
+        </div>
+      )}
+      {sensors && (
+        <div className={`room-sensor-note small ${sensors.warn ? "warn" : "muted"}`}>
+          <Icon name="thermometer" /> {sensors.text}.
         </div>
       )}
       {note && (

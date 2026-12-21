@@ -3,6 +3,7 @@ import { Icon } from "./Icon";
 import { RoomEditorDialog } from "./RoomEditor";
 import { RoomSetupDialog } from "./RoomSetup";
 import { money, unitPrice } from "./Stats";
+import { sensorSource } from "./roomText";
 import { roomsLabel, useSender } from "./api";
 import { errorText, type Candidate, type Channel, type DemandInfo, type Device, type Hass, type Receiver, type Room, type StatusMap } from "./types";
 
@@ -508,7 +509,7 @@ function RoomSettings({ getHass, rooms, receivers, suggested }: { getHass: () =>
               <span className="muted small">
                 {[
                   `${r.valves.length} valve${r.valves.length === 1 ? "" : "s"}`,
-                  r.sensor_name ?? "temperature from the valves",
+                  sensorSource(r),
                   several ? `heated by ${r.receiver_name}` : null,
                 ]
                   .filter(Boolean)

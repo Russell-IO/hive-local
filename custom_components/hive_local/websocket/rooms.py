@@ -94,7 +94,8 @@ async def ws_rooms_valves(hass, connection, msg: dict[str, Any], rooms: RoomMana
         vol.Optional("room_id"): str,
         vol.Required("name"): str,
         vol.Required("valves"): [str],
-        vol.Optional("sensor"): vol.Any(str, None),
+        vol.Optional("sensors"): [str],
+        vol.Optional("sensor"): vol.Any(str, None),  # one sensor, from a panel before #23
         vol.Optional("receiver"): vol.Any(str, None),
         vol.Optional("sensor_on_valves"): bool,
         vol.Optional("windows"): [str],
@@ -105,7 +106,7 @@ async def ws_rooms_valves(hass, connection, msg: dict[str, Any], rooms: RoomMana
 @rooms_handler
 async def ws_rooms_save(hass, connection, msg: dict[str, Any], rooms: RoomManager) -> None:
     room = await rooms.async_save_room(
-        {k: msg.get(k) for k in ("name", "valves", "sensor", "receiver", "sensor_on_valves", "windows", "window_detection")},
+        {k: msg.get(k) for k in ("name", "valves", "sensors", "sensor", "receiver", "sensor_on_valves", "windows", "window_detection")},
         msg.get("room_id"),
     )
     connection.send_result(msg["id"], {"room": room})

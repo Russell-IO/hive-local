@@ -1,4 +1,4 @@
-"""House-wide rooms: radiator valves, an optional temperature sensor, and the
+"""House-wide rooms: radiator valves, temperature sensors (averaged), and the
 receiver whose zone heats each room.
 
 Valves are used through their Home Assistant climate entities, so they work on ZHA
@@ -23,7 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN, SIGNAL_ROOMS
-from ..helpers import area_name, poke_demand
+from ..helpers import area_name, poke_demand, room_sensor_temperature, sensor_reading
 from ..valves import valve_sensor
 from ..valves.trv import valve_address
 from .rooms import (
@@ -32,6 +32,7 @@ from .rooms import (
     clean_room,
     new_room_id,
     room_capabilities,
+    room_sensors,
     suggest_rooms,
     summarise,
     valve_capabilities,
@@ -72,6 +73,20 @@ class RoomManager:
             await self._async_import_per_receiver()
             return
         self.rooms = data.get("rooms", [])
+        if self._sensors_to_list():
+            await self._store.async_save({"rooms": self.rooms})
+
+    def _sensors_to_list(self) -> bool:
+        """Rooms saved before #23 have one `sensor`; give them `sensors`. True if any changed."""
+        changed = False
+        for room in self.rooms:
+            if "sensors" not in room:
+                room["sensors"] = room_sensors(room)
+                changed = True
+            if "sensor" in room:
+                del room["sensor"]
+                changed = True
+        return changed
 
     async def _async_import_per_receiver(self) -> None:
         """0.3.0 kept rooms per receiver; bring them into the house-wide list."""
@@ -80,6 +95,7 @@ class RoomManager:
             if data := await old.async_load():
                 self.rooms += [room | {"receiver": entry.entry_id} for room in data.get("rooms", [])]
             await old.async_remove()
+        self._sensors_to_list()
         if self.rooms:
             await self._store.async_save({"rooms": self.rooms})
 
@@ -167,7 +183,9 @@ class RoomManager:
                            "kind": kind, "capabilities": sorted(valve_capabilities(kind))})
         for state in self.hass.states.async_all("sensor"):
             if state.attributes.get("device_class") == "temperature":
-                sensors.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id)})
+                # Its reading now, shown beside it in the room editor's list (#23).
+                sensors.append({"entity_id": state.entity_id, "name": state.name, "area": area_name(self.hass, state.entity_id),
+                                "temperature": sensor_reading(self.hass, state.entity_id)})
         for state in self.hass.states.async_all("binary_sensor"):
             if (device_class := state.attributes.get("device_class")) in WINDOW_CLASSES:
                 # The class picks the panel's icon; the state shows whether it's open now.
@@ -260,11 +278,16 @@ class RoomManager:
         for room in self.rooms:
             valves = [self._valve(v) for v in room["valves"]]
             capabilities = room_capabilities([v["kind"] for v in valves])
-            sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
+            sensors = []
+            for entity_id in room_sensors(room):
+                state = self.hass.states.get(entity_id)
+                sensors.append({"entity_id": entity_id, "name": state.name if state else entity_id,
+                                "temperature": sensor_reading(self.hass, entity_id)})
             out.append(
                 room
                 | {
-                    "sensor_name": sensor.name if sensor else None,
+                    # Each of the room's sensors and its reading now (None: not reporting), #23.
+                    "sensor_states": sensors,
                     "receiver_name": names.get(room.get("receiver")),
                     "valve_states": valves,
                     "sensor_on_valves": room.get("sensor_on_valves", True),
@@ -289,7 +312,7 @@ class RoomManager:
                     # While a window's open the valves sit at frost protection: what they go back to.
                     "window_target": self.windows.saved_target(room["id"]) if self.windows else None,
                 }
-                | summarise(valves, sensor.state if sensor else None)
+                | summarise(valves, room_sensor_temperature(self.hass, room))
             )
         return {"receivers": self.receivers(), "rooms": out}
 
@@ -308,8 +331,7 @@ class RoomManager:
         entities: set[str] = set()
         for room in self.rooms:
             entities.update(room["valves"])
-            if room.get("sensor"):
-                entities.add(room["sensor"])
+            entities.update(room_sensors(room))
             entities.update(b for v in room["valves"] if (b := self._battery_entity(v)))
         if self.windows:
             entities |= self.windows.tracked_entities()
@@ -323,6 +345,7 @@ class RoomManager:
             # Not given (an older panel): keep the room's setting.
             raw = raw | {"sensor_on_valves": self._room(room_id).get("sensor_on_valves", True)}
         known_windows = {w["entity_id"] for w in found["windows"]}
+        known_sensors = {s["entity_id"] for s in found["sensors"]}
         if room_id is not None:
             # Not given (an older panel): keep the room's window settings.
             existing = self._room(room_id)
@@ -332,10 +355,12 @@ class RoomManager:
                 raw = raw | {"window_detection": existing.get("window_detection", True)}
             # A window sensor that's gone for now (unavailable, removed) mustn't stop a save.
             known_windows |= set(existing.get("windows") or [])
+            # Nor a room sensor that's unavailable for now (it loses its device class meanwhile).
+            known_sensors |= set(room_sensors(existing))
         room = clean_room(
             raw,
             known_valves={v["entity_id"] for v in found["valves"]},
-            known_sensors={s["entity_id"] for s in found["sensors"]},
+            known_sensors=known_sensors,
             receivers=[r["entry_id"] for r in self.receivers()],
             known_windows=known_windows,
         )

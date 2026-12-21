@@ -166,10 +166,12 @@ export interface Room {
   id: string;
   name: string;
   valves: string[];
-  sensor: string | null;
+  /** Temperature sensors, averaged (#23); none: the valves' own readings. */
+  sensors: string[];
   receiver: string | null; // entry_id of the receiver (heating zone) that heats it
   receiver_name: string | null;
-  sensor_name: string | null;
+  /** Each sensor's name and reading now (null: not reporting). */
+  sensor_states: SensorState[];
   valve_states: ValveState[];
   current_temperature: number | null;
   temperature_source: "sensor" | "valves" | null;
@@ -218,6 +220,12 @@ export interface RoomWindow {
   valves: string[]; // names of the valves that closed themselves
 }
 
+export interface SensorState {
+  entity_id: string;
+  name: string;
+  temperature: number | null;
+}
+
 export interface Candidate {
   entity_id: string;
   name: string;
@@ -225,6 +233,8 @@ export interface Candidate {
   /** Window sensors only: their device class (window, door, opening, garage_door) and state now. */
   device_class?: string;
   state?: string;
+  /** Temperature sensors only: the reading now (null: not reporting). */
+  temperature?: number | null;
   /** Valves only: which kind, and what it can do. */
   kind?: ValveKind;
   capabilities?: ValveCapability[];

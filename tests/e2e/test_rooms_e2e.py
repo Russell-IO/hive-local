@@ -118,8 +118,8 @@ async def test_rooms(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
     # A suggestion per area with free valves (the imported Study has none).
     msg = await ws(2, type="hive_local/rooms/suggest")
     assert msg["result"]["rooms"] == [
-        {"name": "Bedroom", "valves": [bedroom_valve], "sensor": BEDROOM_SENSOR},
-        {"name": "Lounge", "valves": [LOUNGE_ZHA, LOUNGE_Z2M], "sensor": None},
+        {"name": "Bedroom", "valves": [bedroom_valve], "sensors": [BEDROOM_SENSOR]},
+        {"name": "Lounge", "valves": [LOUNGE_ZHA, LOUNGE_Z2M], "sensors": []},
     ]
 
     # Not a Hive valve: refused.
@@ -190,7 +190,49 @@ async def test_rooms(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
     await hass.async_block_till_done()
     stored = hass_storage["hive_local.rooms"]["data"]["rooms"]
     assert [r["name"] for r in stored] == ["Lounge"]
-    assert stored[0]["sensor"] == BEDROOM_SENSOR
+    assert stored[0]["sensors"] == [BEDROOM_SENSOR] and "sensor" not in stored[0]
+
+    # More than one sensor (#23): the room temperature is the average of those reporting.
+    hass.states.async_set("sensor.bookshelf", "17.3", {"device_class": "temperature", "friendly_name": "Bookshelf",
+                                                       "unit_of_measurement": "°C"})
+    msg = await ws(12, type="hive_local/rooms/save", room_id=room["id"], name="Lounge",
+                   valves=[LOUNGE_ZHA, LOUNGE_Z2M], sensors=[BEDROOM_SENSOR, "sensor.bookshelf"])
+    assert msg["success"], msg
+
+    def lounge() -> dict:
+        return hass.data["hive_local_rooms"].status()["rooms"][0]
+
+    assert (lounge()["current_temperature"], lounge()["temperature_source"]) == (16.9, "sensor")
+    assert lounge()["sensor_states"] == [
+        {"entity_id": BEDROOM_SENSOR, "name": "Bedroom temperature", "temperature": 16.4},
+        {"entity_id": "sensor.bookshelf", "name": "Bookshelf", "temperature": 17.3},
+    ]
+    # One offline or reporting nonsense is left out; with none reporting, the valves' readings.
+    hass.states.async_set("sensor.bookshelf", "unavailable", {"friendly_name": "Bookshelf"})
+    assert lounge()["current_temperature"] == 16.4 and lounge()["sensor_states"][1]["temperature"] is None
+    hass.states.async_set(BEDROOM_SENSOR, "-80", {"device_class": "temperature", "friendly_name": "Bedroom temperature"})
+    assert (lounge()["current_temperature"], lounge()["temperature_source"]) == (19.0, "valves")
+    # A sensor that's offline for now (no device class meanwhile) doesn't stop a save.
+    msg = await ws(13, type="hive_local/rooms/save", room_id=room["id"], name="Lounge",
+                   valves=[LOUNGE_ZHA, LOUNGE_Z2M], sensors=[BEDROOM_SENSOR, "sensor.bookshelf"])
+    assert msg["success"], msg
+
+
+async def test_single_sensor_rooms_moved_over(hass: HomeAssistant, hass_storage) -> None:
+    """Rooms saved before #23 have one `sensor`; they're given `sensors` when loaded."""
+    MockConfigEntry(domain="hive_local", title="Receiver", data={
+        "transport": "z2m", "device": "Receiver", "base_topic": "zigbee2mqtt", "model": "slr1", "z2m_model": "OTR1",
+    }).add_to_hass(hass)
+    hass_storage["hive_local.rooms"] = {"version": 1, "key": "hive_local.rooms", "data": {"rooms": [
+        {"id": "a", "name": "Study", "valves": [], "sensor": "sensor.study"},
+        {"id": "b", "name": "Hall", "valves": [], "sensor": None},
+    ]}}
+    assert await async_setup_component(hass, "hive_local", {})
+    await hass.async_block_till_done()
+    rooms = hass.data["hive_local_rooms"].rooms
+    assert [(r["sensors"], "sensor" in r) for r in rooms] == [(["sensor.study"], False), ([], False)]
+    stored = hass_storage["hive_local.rooms"]["data"]["rooms"]
+    assert [r["sensors"] for r in stored] == [["sensor.study"], []]
 
 
 async def test_sonoff_trvzb_in_a_room(hass: HomeAssistant, hass_ws_client, caplog) -> None:

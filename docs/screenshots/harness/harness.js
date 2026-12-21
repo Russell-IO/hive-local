@@ -117,9 +117,12 @@ const RECEIVERS = TWO
 const VALVE_SENSOR = params.get("valvesensor") || "using";
 const ROOMS = [
   sampleRoom({
-    id: "a1", name: "Lounge", valves: ["climate.lounge_bay", "climate.lounge_door"], sensor: "sensor.lounge",
+    id: "a1", name: "Lounge", valves: ["climate.lounge_bay", "climate.lounge_door"], sensors: ["sensor.lounge", "sensor.bookshelf"],
     receiver: "e1", receiver_name: RECEIVERS[0].name,
-    sensor_name: "Lounge temperature",
+    sensor_states: [
+      { entity_id: "sensor.lounge", name: "Lounge temperature", temperature: VALVE_SENSOR === "lost" ? null : 19.6 },
+      { entity_id: "sensor.bookshelf", name: "Bookshelf", temperature: VALVE_SENSOR === "lost" ? null : 20.0 },
+    ],
     valve_states: [
       { ...valve("climate.lounge_bay", "Bay window valve", 19.2, 21, "heating", 78), external_sensor: "using", external_sensor_sent: 19.8, external_sensor_reported: 19.8 },
       { ...valve("climate.lounge_door", "Door valve", 20.4, 21, "idle", 14), external_sensor: VALVE_SENSOR === "partly" ? "unsupported" : "using", external_sensor_sent: 19.8, external_sensor_reported: 19.8 },
@@ -141,7 +144,7 @@ const ROOMS = [
     },
   }),
   sampleRoom({
-    id: "b2", name: "Bedroom", valves: ["climate.bedroom"], sensor: null, sensor_name: null,
+    id: "b2", name: "Bedroom", valves: ["climate.bedroom"], sensors: [], sensor_states: [],
     receiver: TWO ? "e2" : "e1", receiver_name: TWO ? "Upstairs" : RECEIVERS[0].name,
     valve_states: [valve("climate.bedroom", "Bedroom valve", 17.6, 17, "idle", 91), valve("climate.ensuite", "En-suite valve", 18.1, 19, "idle", 66)],
     current_temperature: 17.9, temperature_source: "valves", target: null, target_range: [17, 19], heating: false,
@@ -178,7 +181,7 @@ if (HOLIDAY === "open") ROOMS.forEach((r) => Object.assign(r, { away: true, mode
 
 if (TWO)
   ROOMS.splice(1, 0, sampleRoom({
-    id: "c3", name: "Kitchen", valves: ["climate.kitchen"], sensor: null, sensor_name: null, receiver: "e1", receiver_name: "Downstairs",
+    id: "c3", name: "Kitchen", valves: ["climate.kitchen"], sensors: [], sensor_states: [], receiver: "e1", receiver_name: "Downstairs",
     valve_states: [valve("climate.kitchen", "Kitchen valve", 18.9, 19, "idle", 52)],
     current_temperature: 18.9, temperature_source: "valves", target: 19, target_range: null, heating: false,
     heating_valves: [], unavailable: [], lowest_battery: 52, battery_low: false,
@@ -190,7 +193,7 @@ const TRVZB = params.get("trvzb") === "1";
 if (TRVZB) {
   const bedroom = ROOMS.find((r) => r.name === "Bedroom");
   Object.assign(bedroom, {
-    valves: ["climate.sonoff_valve"], sensor: "sensor.study", sensor_name: "Study temperature", capabilities: ["schedule"],
+    valves: ["climate.sonoff_valve"], sensors: ["sensor.study"], sensor_states: [{ entity_id: "sensor.study", name: "Study temperature", temperature: 18.4 }], capabilities: ["schedule"],
     external_sensor: "unsupported", current_temperature: 17.6, temperature_source: "sensor", target: 20, target_range: null,
     heating: true, heating_valves: ["climate.sonoff_valve"], lowest_battery: 88,
     valve_states: [{ ...valve("climate.sonoff_valve", "Sonoff valve", 17.4, 20, "heating", 88), kind: "sonoff_trvzb", identify: false, external_sensor: "unsupported" }],
@@ -215,8 +218,11 @@ const CANDIDATES = {
   ].map((v) => ({ ...v, kind: "hive", capabilities: HIVE_CAN }))
     .concat(TRVZB ? [{ entity_id: "climate.sonoff_valve", name: "Sonoff valve", area: "Bedroom", kind: "sonoff_trvzb", capabilities: ["schedule"] }] : []),
   sensors: [
-    { entity_id: "sensor.lounge", name: "Lounge temperature", area: "Lounge" },
-    { entity_id: "sensor.study", name: "Study temperature", area: "Study" },
+    { entity_id: "sensor.lounge", name: "Lounge temperature", area: "Lounge", temperature: 19.6 },
+    { entity_id: "sensor.bookshelf", name: "Bookshelf", area: "Lounge", temperature: 20.0 },
+    { entity_id: "sensor.study", name: "Study temperature", area: "Study", temperature: 18.4 },
+    { entity_id: "sensor.study_shelf", name: "Study shelf", area: "Study", temperature: 18.9 },
+    { entity_id: "sensor.landing", name: "Landing temperature", area: "Landing", temperature: null },
   ],
   windows: [
     { entity_id: "binary_sensor.back_door", name: "Back door", area: "Kitchen", device_class: "door", state: "off" },
@@ -338,9 +344,9 @@ const hass = {
         return {
           receivers: RECEIVERS,
           rooms: [
-            ...(TWO ? [] : [{ name: "Kitchen", valves: ["climate.kitchen"], sensor: null }]),
-            { name: "Landing", valves: ["climate.landing"], sensor: null },
-            { name: "Study", valves: ["climate.study"], sensor: "sensor.study" },
+            ...(TWO ? [] : [{ name: "Kitchen", valves: ["climate.kitchen"], sensors: [] }]),
+            { name: "Landing", valves: ["climate.landing"], sensors: ["sensor.landing"] },
+            { name: "Study", valves: ["climate.study"], sensors: ["sensor.study", "sensor.study_shelf"] },
           ],
         };
       case "hive_local/settings/set": {

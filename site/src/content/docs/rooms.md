@@ -5,7 +5,7 @@ section: Using Hive Local
 order: 3
 ---
 
-A room is a set of **radiator valves**, an optional temperature sensor, and the receiver whose zone heats it. Rooms appear as cards on the Overview.
+A room is a set of **radiator valves**, any temperature sensors in it, and the receiver whose zone heats it. Rooms appear as cards on the Overview.
 
 Rooms work with Hive radiator valves (UK7004240) on either Zigbee2MQTT or ZHA, and Sonoff TRVZBs on either. A TRVZB takes the room's schedule (read back from what Zigbee2MQTT keeps of it), but can't heat to the room sensor's reading yet (see [Hardware](/docs/hardware/#radiator-valves)). Hive Local uses the valves' own Home Assistant climate entities, so pair them as you would any Zigbee device first.
 
@@ -13,8 +13,10 @@ Rooms work with Hive radiator valves (UK7004240) on either Zigbee2MQTT or ZHA, a
 
 Go to **Settings → Rooms**.
 
-- **Set up rooms from your areas:** Hive Local suggests a room for each Home Assistant area that has valves not yet in a room, with the area's temperature sensor if it has one. Tick the ones you want. With several receivers, choose which one heats each room.
-- **Add a room:** name it, tick its valves, and optionally pick a sensor.
+- **Set up rooms from your areas:** Hive Local suggests a room for each Home Assistant area that has valves not yet in a room, with the area's temperature sensors if it has any (all of them, averaged, when there's more than one). Tick the ones you want. With several receivers, choose which one heats each room.
+- **Add a room:** name it, tick its valves, and optionally tick its temperature sensors.
+
+Under **Room temperature from**, the temperature sensors are listed like the valves, each with its reading now, those in an area named like the room first. Tick one to use its reading, or several to use their average: handy for a big room, or one with a sensor that sits in the sun. A sensor that stops reporting (or reports nonsense, such as -80°) is left out until it's back, and with none reporting the room goes by its valves. Tick none and the room temperature is the average of its valves' own readings.
 
 In the valve list, **Find** makes a valve flash its light, to tell which is which (if Home Assistant has an Identify button for it). Valves are listed with the ones in the matching area first, then valves in no room, then valves already in another room. With more than eight, there's a search box.
 
@@ -24,7 +26,7 @@ Tap a room in Settings to edit or delete it.
 
 Tap a room's card on the Overview to open it:
 
-- **Temperature:** from the room's sensor, or the average of its valves.
+- **Temperature:** from the room's sensor, the average of its sensors (the page lists each one's reading), or the average of its valves.
 - **Target − / +** sets every valve in the room. If the valves disagree, the room shows the range.
 - **Valves:** each one's temperature, target, whether it's heating, and battery.
 

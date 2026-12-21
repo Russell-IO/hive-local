@@ -1,11 +1,13 @@
 # End-to-end tests (tests/e2e). pytest-homeassistant-custom-component pins Home Assistant
 # (0.13.375 = HA 2026.10.4, Python 3.14); the rest are the requirements of the integrations
 # we load (zha, mqtt, recorder, frontend, conversation and theirs), from that HA version's manifests.
+# habluetooth is pinned too: pytest-homeassistant-custom-component patches habluetooth.util.recover_adapter, which 10.x removed.
 # Bump them together.
 pytest-homeassistant-custom-component==0.13.375
 aiousbwatcher==1.1.2
 fnv-hash-fast==2.0.3
 gazetteer-matcher==1.1.0
+habluetooth==7.1.2
 ha-silabs-firmware-client==0.3.0
 hassil==3.12.1
 home-assistant-frontend==20260930.5

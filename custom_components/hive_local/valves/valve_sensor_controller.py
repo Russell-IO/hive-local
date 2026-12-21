@@ -1,5 +1,7 @@
 """Push each room's sensor reading into its Hive valves (issue #3).
 
+A room with several sensors sends their average (#23), so the valves get one steady number.
+
 House-wide, one per HA (hass.data[DATA_VALVE_SENSORS]), next to the RoomManager. Every
 minute, and whenever a room sensor changes, each valve in a room with a sensor (and the
 room's "Use room sensor on valves" on) gets the reading in its external room sensor number
@@ -17,7 +19,6 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import (
-    ATTR_UNIT_OF_MEASUREMENT,
     EVENT_HOMEASSISTANT_STOP,
     STATE_OFF,
     STATE_ON,
@@ -34,8 +35,9 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from ..const import DOMAIN, SIGNAL_ROOMS
+from ..helpers import room_sensor_temperature
 from ..rooms.room_manager import RoomManager
-from ..rooms.rooms import ROOM_SENSOR
+from ..rooms.rooms import ROOM_SENSOR, room_sensors
 from . import valve_sensor as vs
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,7 +80,7 @@ class ValveSensors:
     def _track_sensors(self) -> None:
         if self._unsub_sensors:
             self._unsub_sensors()
-        sensors = sorted({room["sensor"] for room in self.rooms.rooms if room.get("sensor")})
+        sensors = sorted({s for room in self.rooms.rooms for s in room_sensors(room)})
         self._unsub_sensors = async_track_state_change_event(self.hass, sensors, self._tick)
 
     @callback
@@ -116,18 +118,15 @@ class ValveSensors:
 
     @staticmethod
     def _wanted(room: dict[str, Any] | None) -> bool:
-        return bool(room and room.get("sensor") and room.get("sensor_on_valves", True))
+        return bool(room and room_sensors(room) and room.get("sensor_on_valves", True))
 
     def _temperature(self, room: dict[str, Any] | None) -> float | None:
-        """The room sensor's reading, when this room pushes it and it has one."""
+        """The room sensors' reading (their average), when this room pushes it and has one."""
         if not self._wanted(room):
             return None
-        state = self.hass.states.get(room["sensor"])  # type: ignore[index]
-        value = vs.to_float(state.state) if state else None
-        if value is None or state is None:
-            return None
-        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-        if unit == UnitOfTemperature.FAHRENHEIT:  # the valve takes °C
+        value = room_sensor_temperature(self.hass, room)  # type: ignore[arg-type]
+        unit = self.hass.config.units.temperature_unit
+        if value is not None and unit == UnitOfTemperature.FAHRENHEIT:  # the valve takes °C
             value = TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
         return value
 

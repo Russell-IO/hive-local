@@ -6,7 +6,7 @@ import { errorText, type Candidate, type Hass, type Receiver } from "./types";
 interface Suggestion {
   name: string;
   valves: string[];
-  sensor: string | null;
+  sensors: string[];
 }
 
 /** A rough icon for a room, from its name. */
@@ -57,7 +57,7 @@ export function RoomSetupDialog({ getHass, onDone }: { getHass: () => Hass; onDo
     setError("");
     try {
       for (const [s, i] of chosen) {
-        await getHass().callWS({ type: "hive_local/rooms/save", name: s.name, valves: s.valves, sensor: s.sensor, receiver: receiver[i] ?? null });
+        await getHass().callWS({ type: "hive_local/rooms/save", name: s.name, valves: s.valves, sensors: s.sensors, receiver: receiver[i] ?? null });
       }
       onDone();
     } catch (e) {
@@ -88,7 +88,12 @@ export function RoomSetupDialog({ getHass, onDone }: { getHass: () => Hass; onDo
             {found.rooms.map((s, i) => {
               const on = picked.has(i);
               const valveNames = s.valves.map((v) => names.get(v) ?? v).join(", ");
-              const source = s.sensor ? `Temperature: ${names.get(s.sensor) ?? s.sensor}` : s.valves.length === 1 ? "Temperature: from the valve" : "Temperature: average of the valves";
+              const sensorNames = s.sensors.map((id) => names.get(id) ?? id);
+              const source = sensorNames.length > 1
+                ? `Temperature: average of ${sensorNames.slice(0, -1).join(", ")} and ${sensorNames[sensorNames.length - 1]}`
+                : sensorNames.length
+                  ? `Temperature: ${sensorNames[0]}`
+                  : s.valves.length === 1 ? "Temperature: from the valve" : "Temperature: average of the valves";
               return (
                 <div key={s.name} className={`setup-room ${on ? "on" : ""}`}>
                   <button type="button" role="checkbox" aria-checked={on} className="setup-room-main" onClick={() => toggle(i)}>

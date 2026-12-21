@@ -49,7 +49,7 @@ def test_clean_room():
     room = r.clean_room({"name": "  Front   room ", "valves": ["climate.a", "climate.a", "climate.b"], "sensor": ""},
                         known_valves=known, known_sensors=set(), receivers=["e1"])
     # One receiver: the room is heated by it without asking.
-    assert room == {"name": "Front room", "valves": ["climate.a", "climate.b"], "sensor": None, "receiver": "e1",
+    assert room == {"name": "Front room", "valves": ["climate.a", "climate.b"], "sensors": [], "receiver": "e1",
                     "sensor_on_valves": True, "windows": [], "window_detection": True}
     assert r.clean_room({"name": "X", "valves": ["climate.a"], "sensor_on_valves": False}, known_valves=known,
                         known_sensors=set(), receivers=["e1"])["sensor_on_valves"] is False
@@ -62,9 +62,35 @@ def test_clean_room():
         r.clean_room({"name": "X", "valves": ["climate.a"], "windows": ["binary_sensor.motion"]}, known_valves=known,
                      known_sensors=set(), receivers=["e1"], known_windows={"binary_sensor.w"})
     for bad in ({"name": "", "valves": ["climate.a"]}, {"name": "X", "valves": []},
-                {"name": "X", "valves": ["climate.nope"]}, {"name": "X", "valves": ["climate.a"], "sensor": "sensor.nope"}):
+                {"name": "X", "valves": ["climate.nope"]}, {"name": "X", "valves": ["climate.a"], "sensor": "sensor.nope"},
+                {"name": "X", "valves": ["climate.a"], "sensors": ["sensor.ok", "sensor.nope"]}):
         with pytest.raises(r.RoomError):
             r.clean_room(bad, known_valves=known, known_sensors={"sensor.ok"}, receivers=["e1"])
+
+def test_clean_room_sensors():
+    """Several sensors (#23), de-duplicated; one `sensor` from an older panel still works."""
+    kw = dict(known_valves={"climate.a"}, known_sensors={"sensor.a", "sensor.b"}, receivers=["e1"])
+    room = r.clean_room({"name": "X", "valves": ["climate.a"], "sensors": ["sensor.b", "sensor.a", "sensor.b"]}, **kw)
+    assert room["sensors"] == ["sensor.b", "sensor.a"] and "sensor" not in room
+    assert r.clean_room({"name": "X", "valves": ["climate.a"], "sensor": "sensor.a"}, **kw)["sensors"] == ["sensor.a"]
+    assert r.clean_room({"name": "X", "valves": ["climate.a"], "sensors": []}, **kw)["sensors"] == []
+    # `sensors` wins over an old `sensor` when both come.
+    assert r.clean_room({"name": "X", "valves": ["climate.a"], "sensors": [], "sensor": "sensor.a"}, **kw)["sensors"] == []
+
+
+def test_room_sensors_and_average():
+    assert r.room_sensors({"sensors": ["sensor.a", "sensor.b"]}) == ["sensor.a", "sensor.b"]
+    # A room saved before #23.
+    assert r.room_sensors({"sensor": "sensor.a"}) == ["sensor.a"]
+    assert r.room_sensors({"sensor": None}) == [] and r.room_sensors({}) == []
+    # Not a number, or nonsense (Danfoss's -80 "not used", an unset 0xFFFF /10), is left out.
+    assert [r.sensor_value(v) for v in ("19.5", 21, "unavailable", None, "nan", -80, 6553.5)] == [
+        19.5, 21.0, None, None, None, None, None]
+    assert r.sensor_value(68.0) == 68.0  # °F
+    assert r.average([]) is None
+    assert r.average([19.53]) == 19.53  # one sensor as it reports
+    assert r.average([19.0, 20.3]) == 19.6
+
 
 def test_clean_room_receivers():
     base = {"name": "Landing", "valves": ["climate.a"]}
@@ -128,11 +154,13 @@ def test_suggest_rooms():
         {"entity_id": "climate.kit", "area": "Kitchen"},
         {"entity_id": "climate.loose", "area": None},
     ]
-    sensors = [{"entity_id": "sensor.hall", "area": "Hall"}, {"entity_id": "sensor.lounge", "area": "Lounge"}]
+    sensors = [{"entity_id": "sensor.hall", "area": "Hall"}, {"entity_id": "sensor.lounge", "area": "Lounge"},
+               {"entity_id": "sensor.bookshelf", "area": "Lounge"}]
     out = r.suggest_rooms(valves, sensors, taken={"climate.kit"})
     # Sorted by area, ignoring case; taken valves and valves with no area are left out.
     assert out == [
-        {"name": "bedroom", "valves": ["climate.bed"], "sensor": None},
-        {"name": "Lounge", "valves": ["climate.bay", "climate.door"], "sensor": "sensor.lounge"},
+        {"name": "bedroom", "valves": ["climate.bed"], "sensors": []},
+        # An area with several sensors gets all of them, averaged (#23).
+        {"name": "Lounge", "valves": ["climate.bay", "climate.door"], "sensors": ["sensor.lounge", "sensor.bookshelf"]},
     ]
     assert r.suggest_rooms(valves, sensors, taken={v["entity_id"] for v in valves}) == []

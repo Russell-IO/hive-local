@@ -51,7 +51,7 @@ from ..const import (
     SIGNAL_ROOMS,
 )
 from ..heating.preheat import MIN_WARMUPS, Plan, Rate, Schedule, learn_rate as _learn_rate, plan, still_wanted
-from ..helpers import rooms_changed
+from ..helpers import room_sensor_temperature, rooms_changed
 from ..schedules.schedule import DAYS
 from ..stats.history import async_samples, channel_entity_id
 from .room_preheat import judge, scheduled_now, with_boiler
@@ -470,8 +470,7 @@ class RoomPreheat:
         window_open = windows is not None and windows.is_open(room_id)
         if st.enabled and mode == "schedule" and not boosted and not window_open and "away_restore" not in room:
             valves = [self.rooms._valve(v) for v in room["valves"]]  # noqa: SLF001
-            sensor = self.hass.states.get(room["sensor"]) if room.get("sensor") else None
-            current = summarise(valves, sensor.state if sensor else None).get("current_temperature")
+            current = summarise(valves, room_sensor_temperature(self.hass, room)).get("current_temperature")
             new_plan = plan(
                 st.schedule,
                 weekday=now.weekday(),

@@ -5,9 +5,29 @@ import type { Room } from "./types";
 export const LOW_BATTERY = 20;
 export const fmt = (t: number | null) => (t == null ? "–" : `${t.toFixed(1)}°`);
 
+/** Where the room temperature comes from, for the settings list: a sensor's name, or how many are averaged. */
+export function sensorSource(room: Room): string {
+  const sensors = room.sensor_states ?? [];
+  if (!sensors.length) return "temperature from the valves";
+  return sensors.length === 1 ? sensors[0].name : `average of ${sensors.length} sensors`;
+}
+
+/**
+ * With several sensors (#23), the average and each reading: "Average of 2 sensors: Lounge 19.6°,
+ * Bookshelf 20.1°". Null with one sensor or none, where the temperature says it all.
+ */
+export function sensorsLine(room: Room): { text: string; warn: boolean } | null {
+  const sensors = room.sensor_states ?? [];
+  if (sensors.length < 2) return null;
+  const each = sensors.map((s) => `${s.name} ${s.temperature == null ? "not responding" : fmt(s.temperature)}`).join(", ");
+  const reporting = sensors.filter((s) => s.temperature != null).length;
+  if (!reporting) return null; // sensorNote says they're not responding
+  return { text: `Average of ${reporting === sensors.length ? sensors.length : `${reporting} of ${sensors.length}`} sensors: ${each}`, warn: reporting < sensors.length };
+}
+
 /** Whether the room's valves heat to its sensor's reading (null when it has no sensor). */
 export function sensorNote(room: Room): { text: string; warn: boolean } | null {
-  if (!room.sensor || !room.external_sensor) return null;
+  if (!(room.sensors ?? []).length || !room.external_sensor) return null;
   const n = room.valve_states.length;
   const names = (s: string) => room.valve_states.filter((v) => v.external_sensor === s).map((v) => v.name);
   if (room.external_sensor === "off") return { text: n === 1 ? "The valve uses its own sensor" : "The valves use their own sensors", warn: false };
@@ -17,7 +37,8 @@ export function sensorNote(room: Room): { text: string; warn: boolean } | null {
     if (!(room.capabilities?.includes("room_sensor") ?? true)) return { text: n === 1 ? "The valve heats to its own reading" : "The valves heat to their own readings", warn: false };
     return { text: n === 1 ? "This valve can't use the room sensor" : "These valves can't use the room sensor", warn: false };
   }
-  if (room.temperature_source !== "sensor") return { text: "Room sensor not responding: the valves use their own", warn: true };
+  if (room.temperature_source !== "sensor")
+    return { text: room.sensors.length > 1 ? "Room sensors not responding: the valves use their own" : "Room sensor not responding: the valves use their own", warn: true };
   if (room.external_sensor === "partly") {
     const cant = names("unsupported");
     const using = names("using").length;

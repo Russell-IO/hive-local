@@ -215,6 +215,58 @@ function WindowFields({
   );
 }
 
+/**
+ * Room temperature from (#23): the temperature sensors as a ticked list like the valves, each with
+ * its reading now; those chosen or in an area matching the room's name first, then the rest under
+ * "Other areas". Several are averaged; none ticked = the valves' own readings.
+ */
+function SensorFields({ candidates, chosen, onToggle, roomName }: { candidates: Candidate[]; chosen: Set<string>; onToggle: (id: string) => void; roomName: string }) {
+  const room = roomName.trim().toLowerCase();
+  // Ordered by what was chosen when the editor opened, so ticking doesn't move rows about.
+  const [initial] = useState(() => new Set(chosen));
+  const near = (c: Candidate) => initial.has(c.entity_id) || (!!room && c.area?.toLowerCase() === room);
+  const here = candidates.filter(near);
+  const others = candidates.filter((c) => !near(c));
+  const how = !chosen.size
+    ? "None ticked: the average of the valves' own readings."
+    : chosen.size === 1
+      ? "The room temperature is this sensor's reading."
+      : "The room temperature is the average of these. One that stops reporting is left out until it's back.";
+  const row = (c: Candidate) => {
+    const on = chosen.has(c.entity_id);
+    return (
+      <div key={c.entity_id} className={`valve-pick ${on ? "on" : ""}`}>
+        <button type="button" role="checkbox" aria-checked={on} className="valve-pick-main" onClick={() => onToggle(c.entity_id)}>
+          <span className={`valve-check ${on ? "on" : ""}`} aria-hidden="true">{on && <Icon name="check" />}</span>
+          <span className="valve-pick-text">
+            <span>{c.name}</span>
+            <span className="muted small">{c.area ?? "No area"}</span>
+          </span>
+          <span className="valve-pick-read small">{c.temperature == null ? "Not responding" : `${c.temperature.toFixed(1)}°`}</span>
+        </button>
+      </div>
+    );
+  };
+  return (
+    <fieldset className="field">
+      <legend>
+        Room temperature from
+        {chosen.size > 1 && <span className="valve-count">average of {chosen.size}</span>}
+      </legend>
+      <span className="muted small">{how}</span>
+      {candidates.length > 0 ? (
+        <div className="valve-list window-list" role="group" aria-label="Temperature sensors">
+          {here.map(row)}
+          {here.length > 0 && others.length > 0 && <div className="window-group">Other areas</div>}
+          {others.map(row)}
+        </div>
+      ) : (
+        <span className="muted small">No temperature sensors in Home Assistant.</span>
+      )}
+    </fieldset>
+  );
+}
+
 /** A card, or a dialog (a sheet from the bottom on phones). Top level, so typing doesn't remount the form. */
 export function EditorFrame({ dialog, label, onClose, children }: { dialog: boolean; label: string; onClose: () => void; children: React.ReactNode }) {
   if (!dialog) return <section className="card room-editor">{children}</section>;
@@ -240,7 +292,7 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
   const [receiver, setReceiver] = useState(room?.receiver ?? "");
   const [name, setName] = useState(room?.name ?? "");
   const [valves, setValves] = useState<Set<string>>(new Set(room?.valves ?? []));
-  const [sensor, setSensor] = useState(room?.sensor ?? "");
+  const [sensors, setSensors] = useState<Set<string>>(new Set(room?.sensors ?? []));
   const [onValves, setOnValves] = useState(room?.sensor_on_valves ?? true);
   const [windows, setWindows] = useState<Set<string>>(new Set(room?.windows ?? []));
   const [windowDetection, setWindowDetection] = useState(room?.window_detection ?? true);
@@ -266,10 +318,11 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
   const sensorCapable = (c: Candidate) => c.capabilities?.includes("room_sensor") ?? true;
   const canUseSensor = chosenValves.some(sensorCapable);
   const sensorText = chosenValves.every(sensorCapable)
-    ? "The valves heat to this reading instead of their own, taken beside the radiator."
-    : "The Hive valves heat to this reading instead of their own. A Sonoff TRVZB keeps using its own.";
+    ? "The valves heat to the room temperature instead of their own reading, taken beside the radiator."
+    : "The Hive valves heat to the room temperature instead of their own reading. A Sonoff TRVZB keeps using its own.";
   // How the valves are doing with the saved sensor (not shown for unsaved changes).
-  const editorNote = room && room.sensor === sensor && onValves && (room.sensor_on_valves ?? true) ? sensorNote(room) : null;
+  const sameSensors = !!room && room.sensors.length === sensors.size && room.sensors.every((s) => sensors.has(s));
+  const editorNote = room && sameSensors && onValves && (room.sensor_on_valves ?? true) ? sensorNote(room) : null;
 
   const run = async (msg: Record<string, unknown>) => {
     setBusy(true);
@@ -303,7 +356,7 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
             ...(room ? { room_id: room.id } : {}),
             name,
             valves: [...valves],
-            sensor: sensor || null,
+            sensors: [...sensors],
             receiver: receiver || null,
             sensor_on_valves: onValves,
             windows: [...windows],
@@ -328,20 +381,28 @@ export function RoomEditor({ getHass, room, onDone, dialog }: EditorProps) {
           <ValvePicker getHass={getHass} valves={candidates?.valves ?? []} info={info} roomName={name} thisRoom={room?.name ?? null} chosen={valves} onToggle={toggle} />
         </fieldset>
 
-        <label className="field">
-          <span>Room temperature from</span>
-          <select id={`room-sensor-${room?.id ?? "new"}`} value={sensor} onChange={(e) => setSensor(e.target.value)}>
-            <option value="">The valves (their average)</option>
-            {(candidates?.sensors ?? []).map((s) => (
-              <option key={s.entity_id} value={s.entity_id}>
-                {s.name}
-                {s.area ? ` · ${s.area}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        {candidates && (
+          <SensorFields
+            candidates={[
+              ...candidates.sensors,
+              // A chosen sensor that's offline loses its device class, so it isn't offered: list it, so it can be unticked.
+              ...(room?.sensor_states ?? [])
+                .filter((s) => !candidates.sensors.some((c) => c.entity_id === s.entity_id))
+                .map((s) => ({ entity_id: s.entity_id, name: s.name, area: null, temperature: null })),
+            ]}
+            chosen={sensors}
+            onToggle={(id) =>
+              setSensors((s) => {
+                const next = new Set(s);
+                next.has(id) ? next.delete(id) : next.add(id);
+                return next;
+              })
+            }
+            roomName={name}
+          />
+        )}
 
-        {sensor && canUseSensor && (
+        {sensors.size > 0 && canUseSensor && (
           <div className="sensor-toggle">
             <button type="button" role="checkbox" aria-checked={onValves} className="sensor-toggle-main" onClick={() => setOnValves((v) => !v)}>
               <span className={`valve-check ${onValves ? "on" : ""}`} aria-hidden="true">{onValves && <Icon name="check" />}</span>

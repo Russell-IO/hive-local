@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import DOMAIN, SIGNAL_ROOMS, SIGNAL_STATUS
+from .rooms.rooms import average, room_sensors, sensor_value
 
 
 def area_name(hass: HomeAssistant, entity_id: str) -> str | None:
@@ -39,3 +44,21 @@ def rooms_changed(hass: HomeAssistant, *, rooms_only: bool = False) -> None:
         return
     poke_demand(hass)
     async_dispatcher_send(hass, SIGNAL_STATUS)
+
+
+def sensor_reading(hass: HomeAssistant, entity_id: str) -> float | None:
+    """A temperature sensor's reading in HA's unit system, or None (unavailable, not a number, nonsense)."""
+    state = hass.states.get(entity_id)
+    value = sensor_value(state.state) if state else None
+    if value is None or state is None:
+        return None
+    unit, wanted = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT), hass.config.units.temperature_unit
+    if unit in (UnitOfTemperature.CELSIUS, UnitOfTemperature.FAHRENHEIT) and unit != wanted:
+        value = TemperatureConverter.convert(value, unit, wanted)
+    return value
+
+
+def room_sensor_temperature(hass: HomeAssistant, room: dict[str, Any]) -> float | None:
+    """The room temperature from its sensors (#23): the average of those reporting, in HA's
+    unit system; None when it has none or none is reporting (the valves' readings then)."""
+    return average([v for s in room_sensors(room) if (v := sensor_reading(hass, s)) is not None])

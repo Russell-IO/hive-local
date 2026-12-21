@@ -1,14 +1,18 @@
 """Pure room helpers (no Home Assistant imports, so they're unit-testable).
 
 Rooms are house-wide. A room is a set of radiator valves (their HA climate entities: Hive
-valves and Sonoff TRVZBs, on ZHA or Zigbee2MQTT), an optional temperature sensor,
-and the receiver (config entry) whose zone heats it:
+valves and Sonoff TRVZBs, on ZHA or Zigbee2MQTT), any number of temperature sensors
+(averaged, #23), and the receiver (config entry) whose zone heats it:
 
     {"id": "a1b2c3", "name": "Lounge", "valves": ["climate.lounge_trv"],
-     "sensor": "sensor.lounge_temp", "receiver": "<entry_id>", "sensor_on_valves": true}
+     "sensors": ["sensor.lounge_temp"], "receiver": "<entry_id>", "sensor_on_valves": true}
 
-sensor_on_valves (default true; missing in rooms saved before it) pushes the sensor's
-reading into each valve (valve_sensor.py). windows (binary sensors) and window_detection
+Rooms saved before #23 have one "sensor" (or None) instead; `room_sensors` reads either, and
+RoomManager moves them over when it loads. The room temperature is the average of the sensors
+that are reporting (`average`), else the valves' own readings.
+
+sensor_on_valves (default true; missing in rooms saved before it) pushes the room
+temperature into each valve (valve_sensor.py). windows (binary sensors) and window_detection
 (default true) are for open windows (window.py, issue #9).
 
 Each valve's live state comes in as:
@@ -67,6 +71,32 @@ def room_capabilities(kinds: list[str | None]) -> set[str]:
 NAME_MAX = 40
 
 
+# Readings outside this are a sensor reporting nonsense (-80 "no reading", 6553.5 from an
+# unset 0xFFFF), not a room. The same in °C and °F, so it holds in either unit system.
+SENSOR_MIN = -40.0
+SENSOR_MAX = 140.0
+
+
+def room_sensors(room: dict[str, Any]) -> list[str]:
+    """A room's temperature sensors: `sensors`, or a room saved before #23 with one `sensor`."""
+    if "sensors" in room:
+        return list(room.get("sensors") or [])
+    return [room["sensor"]] if room.get("sensor") else []
+
+
+def sensor_value(value: Any) -> float | None:
+    """A sensor's reading as a number, or None when it's not one or not plausible."""
+    number = _number(value)
+    return number if number is not None and SENSOR_MIN <= number <= SENSOR_MAX else None
+
+
+def average(values: list[float]) -> float | None:
+    """The room temperature from its sensors' readings: one as it is, several averaged."""
+    if not values:
+        return None
+    return values[0] if len(values) == 1 else round(sum(values) / len(values), 1)
+
+
 class RoomError(ValueError):
     """Raised for invalid room definitions (shown to the user)."""
 
@@ -85,7 +115,7 @@ def clean_room(
     receivers: list[str],
     known_windows: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Validate a room from the panel: a name, valves, optional sensor, and its receiver.
+    """Validate a room from the panel: a name, valves, its sensors, and its receiver.
 
     With one receiver the room is heated by it; with several the panel must say which.
     """
@@ -99,9 +129,11 @@ def clean_room(
         raise RoomError("Pick at least one radiator valve")
     if unknown := [v for v in valves if v not in known_valves]:
         raise RoomError(f"Not a radiator valve Hive Local can use: {', '.join(unknown)}")
-    sensor = raw.get("sensor") or None
-    if sensor is not None and sensor not in known_sensors:
-        raise RoomError(f"Not a temperature sensor: {sensor}")
+    # `sensors`, or one `sensor` from a panel from before #23.
+    sensors = list(dict.fromkeys(raw.get("sensors") if raw.get("sensors") is not None else [raw.get("sensor")]))
+    sensors = [s for s in sensors if s]
+    if unknown := [s for s in sensors if s not in known_sensors]:
+        raise RoomError(f"Not a temperature sensor: {', '.join(unknown)}")
     receiver = raw.get("receiver") or None
     if receiver is None and len(receivers) == 1:
         receiver = receivers[0]
@@ -117,7 +149,7 @@ def clean_room(
     return {
         "name": name,
         "valves": valves,
-        "sensor": sensor,
+        "sensors": sensors,
         "receiver": receiver,
         "sensor_on_valves": True if sensor_on_valves is None else bool(sensor_on_valves),
         "windows": windows,
@@ -131,8 +163,8 @@ def suggest_rooms(
     """A room per HA area that has Hive valves not in a room yet, for first-time setup.
 
     valves: {"entity_id", "area"}; sensors: {"entity_id", "area"} (temperature sensors
-    that aren't on a valve). Each suggestion takes the area's free valves and its first
-    sensor (None: the valves' own readings). Valves with no area aren't suggested.
+    that aren't on a valve). Each suggestion takes the area's free valves and all its
+    sensors, averaged (none: the valves' own readings). Valves with no area aren't suggested.
     """
     by_area: dict[str, list[str]] = {}
     for valve in valves:
@@ -140,8 +172,8 @@ def suggest_rooms(
             by_area.setdefault(valve["area"], []).append(valve["entity_id"])
     out = []
     for area in sorted(by_area, key=str.lower):
-        sensor = next((s["entity_id"] for s in sensors if s.get("area") == area), None)
-        out.append({"name": area[:NAME_MAX], "valves": by_area[area], "sensor": sensor})
+        found = [s["entity_id"] for s in sensors if s.get("area") == area]
+        out.append({"name": area[:NAME_MAX], "valves": by_area[area], "sensors": found})
     return out
 
 
@@ -167,7 +199,7 @@ def _heating(valve: dict[str, Any], room_temperature: float | None) -> bool:
 
 
 def summarise(valves: list[dict[str, Any]], sensor_temperature: Any = None) -> dict[str, Any]:
-    """One room's status from its valves' states and its sensor's reading."""
+    """One room's status from its valves' states and its sensors' (averaged) reading."""
     live = [v for v in valves if v.get("available")]
     sensor = _number(sensor_temperature)
     readings = [t for v in live if (t := _number(v.get("current_temperature"))) is not None]
